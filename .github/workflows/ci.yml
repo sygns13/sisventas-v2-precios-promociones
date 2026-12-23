@@ -14,8 +14,9 @@ concurrency:
 
 jobs:
   rust:
-    uses: sygns13/sisventas-v2-plataforma/.github/workflows/rust.yml@v1
+    uses: sygns13/sisventas-v2-plataforma/.github/workflows/rust.yml@tarea/06-precios-promociones-T2
     with:
+      plataforma-ref: tarea/06-precios-promociones-T2
       servicio: precios-promociones
       cobertura-minima: 85
 
