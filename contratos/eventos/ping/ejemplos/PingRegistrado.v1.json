@@ -1,0 +1,18 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d1e2f",
+  "source": "/sisventas/ping",
+  "type": "pe.sisventas.ping.PingRegistrado.v1",
+  "subject": "01938f5e-6a00-7000-8000-000000000123",
+  "time": "2026-12-09T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-0000000000aa",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 1,
+  "data": {
+    "pingId": "01938f5e-6a00-7000-8000-000000000123",
+    "mensaje": "hola",
+    "registradoEn": "2026-12-09T15:04:05.100Z"
+  }
+}

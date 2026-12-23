@@ -1,4 +1,4 @@
-# Tareas del repo (go-task). Requisitos: rustup (la versión la fija rust-toolchain.toml) y gitleaks.
+# Tareas del repo (go-task). Requisitos: rustup (la versión la fija rust-toolchain.toml), gitleaks y Docker (Testcontainers).
 version: '3'
 
 tasks:
@@ -21,14 +21,14 @@ tasks:
       - cargo clippy --workspace --all-targets -- -D warnings
 
   test:
-    desc: "Pruebas (una: task test -- -p sv-calculo --test fixtures casos_dorados)"
+    desc: "Pruebas, con Docker (una: task test -- -p sv-calculo --test fixtures casos_dorados)"
     cmds:
       - cargo test --workspace {{.CLI_ARGS}}
 
   cobertura:
-    desc: Cobertura de sv-calculo, mínimo 85 % de líneas (PRE-NF5). Requiere cargo-llvm-cov
+    desc: Cobertura del workspace, mínimo 85 % de líneas (como la CI; PRE-NF5). Requiere cargo-llvm-cov y Docker
     cmds:
-      - cargo llvm-cov -p sv-calculo --fail-under-lines 85
+      - cargo llvm-cov --workspace --all-targets --fail-under-lines 85
 
   bench:
     desc: Benchmark del motor (base de PRE-NF1); informe en target/criterion
@@ -41,12 +41,12 @@ tasks:
       - cargo audit
 
   contratos:sync:
-    desc: Copia los casos dorados de ../contratos/fixtures a contratos/fixtures con manifiesto SHA-256 (R427)
+    desc: Copia fixtures y esquemas de ../contratos y el DDL común de ../libs-go, con manifiesto SHA-256 (R427, R437)
     cmds:
       - cargo run -q -p xtask -- contratos sync
 
   contratos:verificar:
-    desc: Copia contra su manifiesto e igual a ../contratos (si está el repo)
+    desc: Copias contra su manifiesto e iguales al origen (si está el repo)
     cmds:
       - cargo run -q -p xtask -- contratos verificar
 
