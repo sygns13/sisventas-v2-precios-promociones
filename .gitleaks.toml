@@ -1,0 +1,12 @@
+# Reglas por defecto de gitleaks, con una excepción acotada: los vectores de
+# verificación de tokens (copia de `contratos/fixtures/auth`) son JWT de prueba firmados
+# con claves descartadas (06-precios-promociones T3). Solo la regla `jwt` y solo ahí.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "jwt"
+
+[[rules.allowlists]]
+description = "Vectores de tokens de prueba"
+paths = ['''^contratos/fixtures/auth/verificacion\.v1\.json$''']

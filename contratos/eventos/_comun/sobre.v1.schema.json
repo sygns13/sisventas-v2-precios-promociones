@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Sobre CloudEvents 1.0 de sisventas v2",
+  "description": "Sobre común de todos los eventos (ADR-015 §1, eventos.md §1). Cada evento lo referencia con allOf y fija type y data.",
+  "type": "object",
+  "required": [
+    "specversion",
+    "id",
+    "source",
+    "type",
+    "subject",
+    "time",
+    "datacontenttype",
+    "tenantid",
+    "correlationid",
+    "traceparent",
+    "aggregateversion",
+    "data"
+  ],
+  "properties": {
+    "specversion": { "const": "1.0" },
+    "id": { "$ref": "#/$defs/uuid", "description": "UUIDv7; clave de deduplicación (Nats-Msg-Id)." },
+    "source": { "type": "string", "pattern": "^/sisventas/[a-z][a-z0-9-]*$" },
+    "type": { "type": "string", "pattern": "^pe\\.sisventas\\.[a-z][a-z0-9-]*\\.[A-Z][A-Za-z0-9]*\\.v[1-9][0-9]*$" },
+    "subject": { "$ref": "#/$defs/uuid", "description": "Id del agregado." },
+    "time": { "type": "string", "format": "date-time", "pattern": "Z$", "description": "UTC (ADR-012)." },
+    "datacontenttype": { "const": "application/json" },
+    "tenantid": { "$ref": "#/$defs/uuid", "description": "Obligatorio (ADR-005, ADR-015 §8)." },
+    "correlationid": { "$ref": "#/$defs/uuid" },
+    "causationid": { "$ref": "#/$defs/uuid" },
+    "traceparent": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$",
+      "description": "W3C Trace Context."
+    },
+    "aggregateversion": { "type": "integer", "minimum": 1 },
+    "data": { "type": "object" }
+  },
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    }
+  }
+}

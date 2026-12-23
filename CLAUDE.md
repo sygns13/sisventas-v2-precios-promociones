@@ -8,19 +8,19 @@ Servicio Rust `precios` de la v2, dueño de listas de precios, promociones, pol�
 
 ## Comandos
 
-Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS Build Tools con C++), `task`, `gitleaks`. Opcionales: `cargo install --locked cargo-llvm-cov cargo-audit` (versiones en `../plataforma/versions.env`).
+Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS Build Tools con C++), `task`, `gitleaks`, Docker (pruebas de `sv-plataforma` con Testcontainers). Opcionales: `cargo install --locked cargo-llvm-cov cargo-audit` (versiones en `../plataforma/versions.env`).
 
 - `task` — lint, pruebas y secretos. `task build`.
 - `task test` — todo. **Una sola prueba:** `task test -- -p sv-calculo --test fixtures casos_dorados`.
 - `task lint` — `rustfmt` y `clippy -D warnings`.
-- `task cobertura` — `sv-calculo` ≥ 85 % (PRE-NF5). `task auditoria` — RustSec.
+- `task cobertura` — workspace ≥ 85 %, como la CI (PRE-NF5). `task auditoria` — RustSec.
 - `task bench` — `criterion`: el motor con 50 líneas y 5 promociones (≈ 34 µs el 2026-12-23). Medirlo sin otra carga en la PC.
-- `task contratos:sync` — copia los casos dorados de `../contratos/fixtures` a `contratos/fixtures` con manifiesto; ejecutarla si cambian. `task contratos:verificar` — copia contra su manifiesto e igual a contratos (también corre en `task test`).
+- `task contratos:sync` — copia, con manifiesto, `../contratos/{fixtures,eventos}` a `contratos/` y el DDL común de `../libs-go/datos/migraciones` (solo el bloque `Up` de goose) a `crates/sv-plataforma/migraciones`; ejecutarla si cambian. Lo que se copia está en `COPIAS` (`crates/xtask`). `task contratos:verificar` — copias contra su manifiesto e iguales al origen (también corre en `task test`).
 - CI (`.github/workflows/ci.yml`): `rust.yml` y `secrets.yml` de plataforma (`@v1`).
 
 ## Arquitectura
 
-*Workspace* de Cargo. `sv-plataforma` (T3) y el servicio `precios` (T4) llegan después.
+*Workspace* de Cargo. El servicio `precios` llega en T4.
 
 - `crates/sv-calculo` — motor puro, sin E/S (ADR-013; design §4). `calcular(&Contexto, &[Linea]) -> Result<Documento, Rechazo>`; `motor.rs` (precio → descuento → ISC → IGV → ICBPER → totales), `promociones.rs` (condición y alcance), `redondeo.rs` (HALF_UP y aritmética con control de desborde), `modelo.rs`.
   - Decimal siempre (`rust_decimal`); `float_arithmetic`, `unwrap`, `panic` e indexar son errores de clippy fuera de las pruebas.
@@ -28,7 +28,16 @@ Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS 
   - El servicio decide la lista, las promociones activas del establecimiento, los permisos y el tope; el motor solo calcula. Una línea con error rechaza el documento, con un código por línea.
   - Pruebas: `tests/fixtures.rs` (casos dorados, comparación exacta del JSON), `tests/propiedades.rs` (`proptest`, 10 000 casos por propiedad), `tests/limites.rs` (negativos y desborde).
   - **Cambiar un importe esperado es cambiar una regla de negocio:** primero la decisión en `preguntas.md`, luego el caso en `contratos`, `task contratos:sync` y al final el motor.
-- `crates/xtask` — tareas de desarrollo (copia de contratos).
+- `crates/sv-plataforma` — `libs-go` en Rust: mismo DDL, sobre, *claims*, motivos y nombres de métricas (`sv.*`). Un cambio de comportamiento se hace en los dos.
+  - `config`: `Entorno` por prefijo `SV_*`; `terminar` informa todos los errores juntos. `obs::iniciar` va **primero**: las métricas se atan al proveedor global en su primer uso.
+  - `datos`: `abrir`, `migrar` (DDL común y luego el del servicio, con rol owner y *advisory lock*) y `TxTenant` (`SET LOCAL app.tenant_id`; sin `confirmar` se revierte). Todo acceso a tablas con RLS va por `TxTenant`. `sqlx` valida el *checksum*: una migración aplicada no se edita.
+  - `eventos`: `encolar(&mut TxTenant, …)`, `correr_relay` (rol `<svc>_relay`, pool ≥ 3), `consumir` (inbox, reintentos, DLQ `sv.dlq.<ctx>.>`).
+  - `auth`: `Verificador` (JWKS), `autenticar`/`exigir` (axum), `CapaGrpc` (tonic), `tenant_de_servicio` (tenant explícito, solo servicios). ES512 no se admite.
+  - `salud`: `/health/live` y `/health/ready`.
+  - `testkit` (*feature*, solo `dev-dependencies`): PostgreSQL y NATS, `IdpFalso` y `Bateria` (batería de seguridad; obligatoria en cada endpoint protegido).
+  - Pruebas: `vectores` (mismo resultado que Go, `contratos/fixtures/auth`), `auth`, `datos`, `eventos`, `caos` (NATS detenido y métricas).
+  - `.gitleaks.toml` exceptúa la regla `jwt` solo en los vectores.
+- `crates/xtask` — tareas de desarrollo (copias con manifiesto).
 
 ## Reglas de oro
 

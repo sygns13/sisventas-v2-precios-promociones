@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PingRegistrado v1",
+  "description": "Walking skeleton ping (01-plataforma T7). Subject NATS: sv.ping.ping_registrado.v1. Productor: ping.",
+  "allOf": [
+    { "$ref": "../_comun/sobre.v1.schema.json" }
+  ],
+  "properties": {
+    "source": { "const": "/sisventas/ping" },
+    "type": { "const": "pe.sisventas.ping.PingRegistrado.v1" },
+    "data": {
+      "type": "object",
+      "required": ["pingId", "mensaje", "registradoEn"],
+      "properties": {
+        "pingId": { "type": "string", "format": "uuid" },
+        "mensaje": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "registradoEn": { "type": "string", "format": "date-time" }
+      }
+    }
+  }
+}
