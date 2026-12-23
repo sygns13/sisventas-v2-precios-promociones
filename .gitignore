@@ -1,0 +1,25 @@
+# Secretos y certificados (PLT-R5: nunca en git)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+certs/
+secrets/
+
+# Rust (Cargo.lock sí se versiona: el workspace produce un binario)
+/target/
+*.pdb
+*.profraw
+coverage/
+lcov.info
+
+# IDE / SO
+.idea/
+.vscode/
+*.iml
+.DS_Store
+Thumbs.db
