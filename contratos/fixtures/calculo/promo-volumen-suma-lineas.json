@@ -1,0 +1,126 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "promo-volumen-suma-lineas",
+  "marca": "nuevo",
+  "descripcion": "La cantidad mínima se mide en unidad base sobre todo el documento: 1 caja × 12 + 3 unidades = 15.",
+  "origen": [
+    "design §3.4, §4 paso 3"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [
+      {
+        "id": "volumen-15",
+        "version": 1,
+        "tipo": "VOLUMEN",
+        "regla": {
+          "productoId": "gaseosa",
+          "cantidadMinimaBase": "15"
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "10"
+        },
+        "vigenteHasta": "2026-12-31"
+      }
+    ],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "gaseosa",
+        "cantidad": "1",
+        "factor": "12",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "24.00"
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "2",
+        "productoId": "gaseosa",
+        "cantidad": "3",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "2.50"
+        },
+        "afectacionIgv": "10"
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "20.338983",
+        "precioUnitario": "24.000000",
+        "descuento": "2.03",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "volumen-15",
+        "promocionVersion": 1,
+        "baseImponible": "18.31",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "3.29",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "21.60",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "2.118644",
+        "precioUnitario": "2.500000",
+        "descuento": "0.64",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "volumen-15",
+        "promocionVersion": 1,
+        "baseImponible": "5.72",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "1.03",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "6.75",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "24.03",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "4.32",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "2.67",
+      "total": "28.35"
+    }
+  }
+}

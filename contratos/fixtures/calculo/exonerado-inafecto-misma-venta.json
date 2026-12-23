@@ -1,0 +1,112 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "exonerado-inafecto-misma-venta",
+  "marca": "preservar",
+  "descripcion": "Exonerado e inafecto: cada uno suma en su total, sin IGV.",
+  "origen": [
+    "caracterizacion/escenarios/precios/exonerado-inafecto-misma-venta",
+    "IGV-03; L5"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "exonerado-30",
+        "cantidad": "2",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "30.00"
+        },
+        "afectacionIgv": "20"
+      },
+      {
+        "lineaId": "2",
+        "productoId": "inafecto-50",
+        "cantidad": "2",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "50.00"
+        },
+        "afectacionIgv": "30"
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "30.000000",
+        "precioUnitario": "30.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "60.00",
+        "afectacionIgv": "20",
+        "codigoTasa": null,
+        "tasaVersion": null,
+        "tasaIgv": "0.00",
+        "igv": "0.00",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "60.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "50.000000",
+        "precioUnitario": "50.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "100.00",
+        "afectacionIgv": "30",
+        "codigoTasa": null,
+        "tasaVersion": null,
+        "tasaIgv": "0.00",
+        "igv": "0.00",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "100.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "0.00",
+      "exonerado": "60.00",
+      "inafecto": "100.00",
+      "afectoIsc": "0.00",
+      "igv": "0.00",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "0.00",
+      "total": "160.00"
+    }
+  }
+}

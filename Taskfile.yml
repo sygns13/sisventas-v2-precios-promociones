@@ -1,0 +1,55 @@
+# Tareas del repo (go-task). Requisitos: rustup (la versión la fija rust-toolchain.toml) y gitleaks.
+version: '3'
+
+tasks:
+  default:
+    desc: Lo mismo que la CI, salvo cobertura y auditoría
+    cmds:
+      - task: lint
+      - task: test
+      - task: secretos
+
+  build:
+    desc: Compila el workspace
+    cmds:
+      - cargo build --workspace
+
+  lint:
+    desc: rustfmt y clippy sin advertencias
+    cmds:
+      - cargo fmt --all --check
+      - cargo clippy --workspace --all-targets -- -D warnings
+
+  test:
+    desc: "Pruebas (una: task test -- -p sv-calculo --test fixtures casos_dorados)"
+    cmds:
+      - cargo test --workspace {{.CLI_ARGS}}
+
+  cobertura:
+    desc: Cobertura de sv-calculo, mínimo 85 % de líneas (PRE-NF5). Requiere cargo-llvm-cov
+    cmds:
+      - cargo llvm-cov -p sv-calculo --fail-under-lines 85
+
+  bench:
+    desc: Benchmark del motor (base de PRE-NF1); informe en target/criterion
+    cmds:
+      - cargo bench -p sv-calculo --bench calcular
+
+  auditoria:
+    desc: Vulnerabilidades en Cargo.lock (RustSec). Requiere cargo-audit
+    cmds:
+      - cargo audit
+
+  contratos:sync:
+    desc: Copia los casos dorados de ../contratos/fixtures a contratos/fixtures con manifiesto SHA-256 (R427)
+    cmds:
+      - cargo run -q -p xtask -- contratos sync
+
+  contratos:verificar:
+    desc: Copia contra su manifiesto e igual a ../contratos (si está el repo)
+    cmds:
+      - cargo run -q -p xtask -- contratos verificar
+
+  secretos:
+    cmds:
+      - gitleaks detect --no-banner --redact

@@ -1,0 +1,82 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "descuento-medio-centimo",
+  "marca": "nuevo",
+  "descripcion": "El monto del descuento se redondea antes de restar: 5 % de 10.10 = 0.505 → 0.51 (como el legado y el simulador).",
+  "origen": [
+    "DES-02",
+    "docs/v2/disenos/precios-promociones.dc.html (simulador)"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "a",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.10"
+        },
+        "afectacionIgv": "10",
+        "descuentoManual": {
+          "tipo": "PORCENTAJE",
+          "valor": "5"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "10.100000",
+        "precioUnitario": "11.918000",
+        "descuento": "0.51",
+        "origenDescuento": "MANUAL",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "9.59",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "1.73",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "11.32",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "9.59",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "1.73",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "0.51",
+      "total": "11.32"
+    }
+  }
+}

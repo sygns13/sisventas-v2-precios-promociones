@@ -1,0 +1,162 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "isc-porcentual-y-fijo",
+  "marca": "corregir",
+  "descripcion": "ISC del 10 %, 12.5 % (tasa exacta, R269) y 2.00 fijo, en lista con IGV e ISC incluidos.",
+  "origen": [
+    "caracterizacion/escenarios/precios/isc-porcentual-y-fijo",
+    "IGV-10; L6; R269"
+  ],
+  "legado": {
+    "nota": "Redondea 12.5 % a 0.13: base 88.50 e ISC 11.50 en la línea 2.",
+    "total": "354.00"
+  },
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "isc-10",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "118.00"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "01",
+          "tasa": "10"
+        }
+      },
+      {
+        "lineaId": "2",
+        "productoId": "isc-12-5",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "118.00"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "01",
+          "tasa": "12.5"
+        }
+      },
+      {
+        "lineaId": "3",
+        "productoId": "isc-fijo-2",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "118.00"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "02",
+          "monto": "2.00"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "90.909091",
+        "precioUnitario": "118.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "90.91",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "18.00",
+        "isc": "9.09",
+        "icbper": "0.00",
+        "total": "118.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "88.888889",
+        "precioUnitario": "118.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "88.89",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "18.00",
+        "isc": "11.11",
+        "icbper": "0.00",
+        "total": "118.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "3",
+        "valorUnitario": "98.000000",
+        "precioUnitario": "118.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "98.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "18.00",
+        "isc": "2.00",
+        "icbper": "0.00",
+        "total": "118.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "277.80",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "277.80",
+      "igv": "54.00",
+      "isc": "22.20",
+      "icbper": "0.00",
+      "descuentos": "0.00",
+      "total": "354.00"
+    }
+  }
+}

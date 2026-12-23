@@ -1,0 +1,14 @@
+[package]
+name = "xtask"
+description = "Tareas de desarrollo del repo (copia de contratos)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+sha2.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,108 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "promo-gana-la-mayor",
+  "marca": "nuevo",
+  "descripcion": "Volumen −5 % y categoría −8 % sobre la misma línea: no se acumulan, gana la de 8 %.",
+  "origen": [
+    "PRE-R4; H-PRE-02"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [
+      {
+        "id": "volumen-10-cajas",
+        "version": 1,
+        "tipo": "VOLUMEN",
+        "regla": {
+          "productoId": "papel-a4",
+          "cantidadMinimaBase": "10"
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "5"
+        },
+        "vigenteHasta": "2026-12-31"
+      },
+      {
+        "id": "cierre-de-anio",
+        "version": 1,
+        "tipo": "CATEGORIA",
+        "regla": {
+          "categoriaIds": [
+            "papeleria"
+          ]
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "8"
+        },
+        "vigenteHasta": "2026-12-31"
+      }
+    ],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "papel-a4",
+        "cantidad": "10",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "92.00"
+        },
+        "afectacionIgv": "10",
+        "categoriaId": "papeleria"
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "92.000000",
+        "precioUnitario": "108.560000",
+        "descuento": "73.60",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "cierre-de-anio",
+        "promocionVersion": 1,
+        "baseImponible": "846.40",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "152.35",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "998.75",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "846.40",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "152.35",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "73.60",
+      "total": "998.75"
+    }
+  }
+}

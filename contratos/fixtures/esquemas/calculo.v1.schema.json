@@ -1,0 +1,210 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Caso dorado de cálculo de importes e impuestos (ADR-013)",
+  "description": "Lo ejecuta sv-calculo (Precios) y lo validan Ventas y Facturación. Reglas: .specs/06-precios-promociones/design.md §4.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["$schema", "nombre", "marca", "descripcion", "origen", "entrada", "esperado"],
+  "properties": {
+    "$schema": { "const": "../esquemas/calculo.v1.schema.json" },
+    "nombre": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "description": "Igual al nombre del archivo" },
+    "marca": { "enum": ["preservar", "corregir", "nuevo"], "description": "Respecto del legado: mismo resultado, resultado corregido o caso sin equivalente" },
+    "descripcion": { "type": "string", "minLength": 1 },
+    "origen": { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } },
+    "legado": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nota"],
+      "description": "Qué hace el legado (solo informativo; obligatorio si marca = corregir)",
+      "properties": { "nota": { "type": "string", "minLength": 1 }, "total": { "$ref": "#/$defs/montoConSigno" } }
+    },
+    "entrada": { "$ref": "#/$defs/entrada" },
+    "esperado": { "oneOf": [{ "$ref": "#/$defs/resultado" }, { "$ref": "#/$defs/rechazo" }] }
+  },
+  "if": { "properties": { "marca": { "const": "corregir" } } },
+  "then": { "required": ["legado"] },
+  "$defs": {
+    "decimal": { "type": "string", "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$", "description": "Decimal ≥ 0 como string (ADR-013)" },
+    "monto": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.[0-9]{2}$" },
+    "montoConSigno": { "type": "string", "pattern": "^-?(0|[1-9][0-9]*)\\.[0-9]{2}$" },
+    "unitario": { "type": "string", "pattern": "^(0|[1-9][0-9]*)\\.[0-9]{6}$" },
+    "id": { "type": "string", "minLength": 1, "description": "En producción, UUIDv7; aquí, nombres legibles" },
+    "ids": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/id" } },
+    "version": { "type": "integer", "minimum": 1 },
+    "entrada": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["fecha", "topeDescuentoPorcentaje", "montoIcbper", "tasas", "promociones", "lineas"],
+      "properties": {
+        "fecha": { "type": "string", "format": "date", "description": "Fecha de emisión en America/Lima (ADR-012)" },
+        "topeDescuentoPorcentaje": { "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }], "description": "Tope del descuento manual del rol; null = sin tope adicional (PRE-R6)" },
+        "montoIcbper": { "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }], "description": "Soles por bolsa vigentes en la fecha" },
+        "tasas": { "type": "array", "items": { "$ref": "#/$defs/tasa" } },
+        "promociones": { "type": "array", "items": { "$ref": "#/$defs/promocion" }, "description": "Ya filtradas por el servicio: activas y del establecimiento. Módulo PROMOCIONES apagado = lista vacía" },
+        "lineas": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/linea" } }
+      }
+    },
+    "tasa": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["codigoTributo", "nombre", "porcentaje", "vigenteDesde", "vigenteHasta", "predeterminada", "version"],
+      "properties": {
+        "codigoTributo": { "type": "string" },
+        "nombre": { "type": "string", "description": "Es el codigoTasa del producto (R199)" },
+        "porcentaje": { "$ref": "#/$defs/monto" },
+        "vigenteDesde": { "type": "string", "format": "date" },
+        "vigenteHasta": { "type": ["string", "null"], "format": "date", "description": "Inclusive" },
+        "predeterminada": { "type": "boolean" },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "promocion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "version", "tipo", "regla", "beneficio", "vigenteHasta"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "version": { "$ref": "#/$defs/version" },
+        "tipo": { "enum": ["VOLUMEN", "COMBO", "CATEGORIA", "MARCA", "PRODUCTO"] },
+        "regla": { "type": "object" },
+        "beneficio": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "valor"],
+          "properties": {
+            "tipo": { "enum": ["PORCENTAJE", "MONTO_UNITARIO"], "description": "MONTO_UNITARIO: soles por unidad base, en la base de la lista (R419, R422)" },
+            "valor": { "$ref": "#/$defs/decimal" }
+          }
+        },
+        "vigenteHasta": { "type": "string", "format": "date", "description": "Solo para el desempate (H-PRE-02)" }
+      },
+      "oneOf": [
+        { "properties": { "tipo": { "const": "VOLUMEN" }, "regla": { "additionalProperties": false, "required": ["productoId", "cantidadMinimaBase"], "properties": { "productoId": { "$ref": "#/$defs/id" }, "cantidadMinimaBase": { "$ref": "#/$defs/decimal" } } } } },
+        { "properties": { "tipo": { "const": "COMBO" }, "regla": { "additionalProperties": false, "required": ["productoBeneficiadoId", "requiereProductos", "requiereTodos"], "properties": { "productoBeneficiadoId": { "$ref": "#/$defs/id" }, "requiereProductos": { "$ref": "#/$defs/ids" }, "requiereTodos": { "type": "boolean" } } } } },
+        { "properties": { "tipo": { "const": "CATEGORIA" }, "regla": { "additionalProperties": false, "required": ["categoriaIds"], "properties": { "categoriaIds": { "$ref": "#/$defs/ids" } } } } },
+        { "properties": { "tipo": { "const": "MARCA" }, "regla": { "additionalProperties": false, "required": ["marcaIds"], "properties": { "marcaIds": { "$ref": "#/$defs/ids" } } } } },
+        { "properties": { "tipo": { "const": "PRODUCTO" }, "regla": { "additionalProperties": false, "required": ["productoIds"], "properties": { "productoIds": { "$ref": "#/$defs/ids" } } } } }
+      ]
+    },
+    "linea": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineaId", "productoId", "cantidad", "factor", "precio", "afectacionIgv"],
+      "properties": {
+        "lineaId": { "$ref": "#/$defs/id" },
+        "productoId": { "$ref": "#/$defs/id" },
+        "categoriaId": { "$ref": "#/$defs/id" },
+        "marcaId": { "$ref": "#/$defs/id" },
+        "cantidad": { "$ref": "#/$defs/decimal", "description": "En la unidad de venta" },
+        "factor": { "$ref": "#/$defs/decimal", "description": "Unidades base por unidad de venta" },
+        "precio": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["listaId", "listaVersion", "incluyeImpuesto", "valor"],
+          "properties": {
+            "listaId": { "$ref": "#/$defs/id" },
+            "listaVersion": { "$ref": "#/$defs/version" },
+            "incluyeImpuesto": { "type": "boolean", "description": "Base de la lista: el valor incluye IGV e ISC (nunca ICBPER)" },
+            "valor": { "anyOf": [{ "$ref": "#/$defs/decimal" }, { "type": "null" }], "description": "null = la unidad no tiene precio propio" },
+            "derivado": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["valorBase", "redondeo"],
+              "description": "Presente si la lista deriva por factor y la unidad base tiene precio (L2)",
+              "properties": { "valorBase": { "$ref": "#/$defs/decimal" }, "redondeo": { "enum": ["TRUNCAR_2", "HALF_UP_2"] } }
+            }
+          }
+        },
+        "precioManual": { "$ref": "#/$defs/decimal", "description": "Ya autorizado por Ventas; en la base de la lista" },
+        "descuentoManual": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["tipo", "valor"],
+          "properties": { "tipo": { "enum": ["PORCENTAJE", "MONTO"], "description": "MONTO: por línea, en la base de la lista (R419)" }, "valor": { "$ref": "#/$defs/decimal" } }
+        },
+        "afectacionIgv": { "type": "string", "pattern": "^[0-9]{2}$", "description": "Catálogo SUNAT 07" },
+        "codigoTasa": { "type": "string" },
+        "isc": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["sistema"],
+          "properties": { "sistema": { "enum": ["01", "02", "03"] }, "tasa": { "$ref": "#/$defs/decimal" }, "monto": { "$ref": "#/$defs/decimal", "description": "Soles por unidad base" } },
+          "if": { "properties": { "sistema": { "const": "02" } } },
+          "then": { "required": ["monto"], "not": { "required": ["tasa"] } },
+          "else": { "required": ["tasa"], "not": { "required": ["monto"] } }
+        },
+        "icbper": { "type": "boolean" }
+      }
+    },
+    "resultado": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineas", "totales"],
+      "properties": {
+        "lineas": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/lineaCalculada" } },
+        "totales": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["gravado", "exonerado", "inafecto", "afectoIsc", "igv", "isc", "icbper", "descuentos", "total"],
+          "properties": {
+            "gravado": { "$ref": "#/$defs/monto", "description": "Sin ISC ni IGV" },
+            "exonerado": { "$ref": "#/$defs/monto" },
+            "inafecto": { "$ref": "#/$defs/monto" },
+            "afectoIsc": { "$ref": "#/$defs/monto", "description": "Base de las líneas con ISC (corrige IGV-12); no suma al total" },
+            "igv": { "$ref": "#/$defs/monto" },
+            "isc": { "$ref": "#/$defs/monto" },
+            "icbper": { "$ref": "#/$defs/monto" },
+            "descuentos": { "$ref": "#/$defs/monto", "description": "Sin impuestos; ya restados de la base" },
+            "total": { "$ref": "#/$defs/monto" }
+          }
+        }
+      }
+    },
+    "lineaCalculada": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["lineaId", "valorUnitario", "precioUnitario", "descuento", "origenDescuento", "promocionId", "promocionVersion", "baseImponible", "afectacionIgv", "codigoTasa", "tasaVersion", "tasaIgv", "igv", "isc", "icbper", "total", "listaId", "listaVersion", "precioManual"],
+      "properties": {
+        "lineaId": { "$ref": "#/$defs/id" },
+        "valorUnitario": { "$ref": "#/$defs/unitario", "description": "Sin impuestos y antes del descuento" },
+        "precioUnitario": { "$ref": "#/$defs/unitario", "description": "Con ISC e IGV, sin ICBPER y antes del descuento" },
+        "descuento": { "$ref": "#/$defs/monto", "description": "Sin impuestos: base sin descuento − base" },
+        "origenDescuento": { "enum": ["PROMOCION", "MANUAL", "NINGUNO"] },
+        "promocionId": { "anyOf": [{ "$ref": "#/$defs/id" }, { "type": "null" }] },
+        "promocionVersion": { "anyOf": [{ "$ref": "#/$defs/version" }, { "type": "null" }] },
+        "baseImponible": { "$ref": "#/$defs/monto", "description": "Valor de venta de la línea (sin ISC)" },
+        "afectacionIgv": { "enum": ["10", "20", "30"] },
+        "codigoTasa": { "type": ["string", "null"], "description": "Tasa aplicada; null si no es gravada" },
+        "tasaVersion": { "anyOf": [{ "$ref": "#/$defs/version" }, { "type": "null" }] },
+        "tasaIgv": { "$ref": "#/$defs/monto", "description": "Porcentaje; 0.00 si no es gravada" },
+        "igv": { "$ref": "#/$defs/monto" },
+        "isc": { "$ref": "#/$defs/monto" },
+        "icbper": { "$ref": "#/$defs/monto" },
+        "total": { "$ref": "#/$defs/monto" },
+        "listaId": { "$ref": "#/$defs/id" },
+        "listaVersion": { "$ref": "#/$defs/version" },
+        "precioManual": { "type": "boolean" }
+      }
+    },
+    "rechazo": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["errores"],
+      "properties": {
+        "errores": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["lineaId", "codigo"],
+            "properties": {
+              "lineaId": { "$ref": "#/$defs/id" },
+              "codigo": { "enum": ["CANTIDAD_INVALIDA", "SIN_PRECIO", "PRECIO_INVALIDO", "AFECTACION_NO_SOPORTADA", "SIN_TASA_VIGENTE", "ISC_SISTEMA_NO_SOPORTADO", "ISC_SUPERA_VALOR", "SIN_MONTO_ICBPER", "DESCUENTO_INVALIDO", "DESCUENTO_SUPERA_LINEA", "DESCUENTO_SUPERA_TOPE", "DESBORDE"] }
+            }
+          }
+        }
+      }
+    }
+  }
+}

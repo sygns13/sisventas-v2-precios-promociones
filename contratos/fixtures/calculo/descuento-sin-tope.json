@@ -1,0 +1,79 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "descuento-sin-tope",
+  "marca": "corregir",
+  "descripcion": "Descuento del 150 % y fijo de 250.00 sobre 200.00: se rechazan las dos líneas.",
+  "origen": [
+    "caracterizacion/escenarios/precios/descuento-sin-tope",
+    "DES-05; PRE-R5, PRE-R6; R426"
+  ],
+  "legado": {
+    "nota": "Acepta los dos descuentos y la venta queda en negativo.",
+    "total": "-150.00"
+  },
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "a-100",
+        "cantidad": "2",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10",
+        "descuentoManual": {
+          "tipo": "PORCENTAJE",
+          "valor": "150"
+        }
+      },
+      {
+        "lineaId": "2",
+        "productoId": "b-100",
+        "cantidad": "2",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10",
+        "descuentoManual": {
+          "tipo": "MONTO",
+          "valor": "250.00"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "errores": [
+      {
+        "lineaId": "1",
+        "codigo": "DESCUENTO_SUPERA_LINEA"
+      },
+      {
+        "lineaId": "2",
+        "codigo": "DESCUENTO_SUPERA_LINEA"
+      }
+    ]
+  }
+}

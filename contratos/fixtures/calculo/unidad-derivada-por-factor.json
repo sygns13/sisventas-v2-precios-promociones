@@ -1,0 +1,87 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "unidad-derivada-por-factor",
+  "marca": "corregir",
+  "descripcion": "Unidad sin precio propio: 7.6 × 6 truncado a 2 decimales, en decimal = 45.60 (R262).",
+  "origen": [
+    "caracterizacion/escenarios/precios/venta-unidad-sin-detalle",
+    "caracterizacion/escenarios/catalogo/unidad-sin-detalle-precio-truncado",
+    "L2; R262"
+  ],
+  "legado": {
+    "nota": "Calcula en double: 45.59, IGV 6.95.",
+    "total": "45.59"
+  },
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "abc",
+        "cantidad": "1",
+        "factor": "6",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": null,
+          "derivado": {
+            "valorBase": "7.6",
+            "redondeo": "TRUNCAR_2"
+          }
+        },
+        "afectacionIgv": "10"
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "38.644068",
+        "precioUnitario": "45.600000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "38.64",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "6.96",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "45.60",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "38.64",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "6.96",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "0.00",
+      "total": "45.60"
+    }
+  }
+}

@@ -1,0 +1,5 @@
+# Versión fijada (PLT-NF4). rustup la instala sola, en local y en la CI.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"
+components = ["clippy", "rustfmt", "llvm-tools"]

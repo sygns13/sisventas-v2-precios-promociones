@@ -1,0 +1,23 @@
+# CI: flujos reutilizables de plataforma (01-plataforma design §7; rust.yml, 06-precios-promociones T2).
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  rust:
+    uses: sygns13/sisventas-v2-plataforma/.github/workflows/rust.yml@v1
+    with:
+      servicio: precios-promociones
+      cobertura-minima: 85
+
+  secretos:
+    uses: sygns13/sisventas-v2-plataforma/.github/workflows/secrets.yml@v1

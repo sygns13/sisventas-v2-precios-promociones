@@ -1,0 +1,158 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "promo-empate",
+  "marca": "nuevo",
+  "descripcion": "Mismo descuento: gana la que vence antes (línea 1); si vencen igual, la más antigua, es decir el id menor (UUIDv7; línea 2).",
+  "origen": [
+    "H-PRE-02"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [
+      {
+        "id": "p-3-nueva",
+        "version": 1,
+        "tipo": "PRODUCTO",
+        "regla": {
+          "productoIds": [
+            "b"
+          ]
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "5"
+        },
+        "vigenteHasta": "2026-12-20"
+      },
+      {
+        "id": "p-1-antigua",
+        "version": 1,
+        "tipo": "PRODUCTO",
+        "regla": {
+          "productoIds": [
+            "a"
+          ]
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "5"
+        },
+        "vigenteHasta": "2026-12-31"
+      },
+      {
+        "id": "p-2-nueva",
+        "version": 1,
+        "tipo": "PRODUCTO",
+        "regla": {
+          "productoIds": [
+            "a",
+            "b"
+          ]
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "5"
+        },
+        "vigenteHasta": "2026-12-20"
+      }
+    ],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "a",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "2",
+        "productoId": "b",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10"
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "100.000000",
+        "precioUnitario": "118.000000",
+        "descuento": "5.00",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "p-2-nueva",
+        "promocionVersion": 1,
+        "baseImponible": "95.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "17.10",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "112.10",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "100.000000",
+        "precioUnitario": "118.000000",
+        "descuento": "5.00",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "p-2-nueva",
+        "promocionVersion": 1,
+        "baseImponible": "95.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "17.10",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "112.10",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "190.00",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "34.20",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "10.00",
+      "total": "224.20"
+    }
+  }
+}

@@ -1,0 +1,91 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "tope-de-descuento-excedido",
+  "marca": "nuevo",
+  "descripcion": "Tope del 10 %: 10.01 % y 10.01 sobre 100.00 se rechazan, aunque una promoción mayor fuera a ganar.",
+  "origen": [
+    "PRE-R6; H-PRE-04"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": "10",
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [
+      {
+        "id": "menos-20",
+        "version": 1,
+        "tipo": "PRODUCTO",
+        "regla": {
+          "productoIds": [
+            "a",
+            "b"
+          ]
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "20"
+        },
+        "vigenteHasta": "2026-12-31"
+      }
+    ],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "a",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10",
+        "descuentoManual": {
+          "tipo": "PORCENTAJE",
+          "valor": "10.01"
+        }
+      },
+      {
+        "lineaId": "2",
+        "productoId": "b",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10",
+        "descuentoManual": {
+          "tipo": "MONTO",
+          "valor": "10.01"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "errores": [
+      {
+        "lineaId": "1",
+        "codigo": "DESCUENTO_SUPERA_TOPE"
+      },
+      {
+        "lineaId": "2",
+        "codigo": "DESCUENTO_SUPERA_TOPE"
+      }
+    ]
+  }
+}

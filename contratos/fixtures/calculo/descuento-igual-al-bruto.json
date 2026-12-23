@@ -1,0 +1,119 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "descuento-igual-al-bruto",
+  "marca": "nuevo",
+  "descripcion": "Descuento del 100 % y fijo igual al importe: se aceptan y la línea queda en 0.",
+  "origen": [
+    "PRE-R5, PRE-R6"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "a",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10",
+        "descuentoManual": {
+          "tipo": "PORCENTAJE",
+          "valor": "100"
+        }
+      },
+      {
+        "lineaId": "2",
+        "productoId": "b",
+        "cantidad": "3",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "9.99"
+        },
+        "afectacionIgv": "10",
+        "descuentoManual": {
+          "tipo": "MONTO",
+          "valor": "29.97"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "100.000000",
+        "precioUnitario": "118.000000",
+        "descuento": "100.00",
+        "origenDescuento": "MANUAL",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "0.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "0.00",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "0.00",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "8.466102",
+        "precioUnitario": "9.990000",
+        "descuento": "25.40",
+        "origenDescuento": "MANUAL",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "0.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "0.00",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "0.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "0.00",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "0.00",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "125.40",
+      "total": "0.00"
+    }
+  }
+}

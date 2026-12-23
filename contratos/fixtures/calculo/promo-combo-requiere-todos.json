@@ -1,0 +1,216 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "promo-combo-requiere-todos",
+  "marca": "nuevo",
+  "descripcion": "requiereTodos: la silla exige tóner y papel; el escritorio exige tóner y lámpara (falta la lámpara).",
+  "origen": [
+    "design §3.4"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [
+      {
+        "id": "combo-silla",
+        "version": 1,
+        "tipo": "COMBO",
+        "regla": {
+          "productoBeneficiadoId": "silla",
+          "requiereProductos": [
+            "toner",
+            "papel-a4"
+          ],
+          "requiereTodos": true
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "10"
+        },
+        "vigenteHasta": "2026-12-31"
+      },
+      {
+        "id": "combo-escritorio",
+        "version": 1,
+        "tipo": "COMBO",
+        "regla": {
+          "productoBeneficiadoId": "escritorio",
+          "requiereProductos": [
+            "toner",
+            "lampara"
+          ],
+          "requiereTodos": true
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "10"
+        },
+        "vigenteHasta": "2026-12-31"
+      }
+    ],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "silla",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "2",
+        "productoId": "escritorio",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "100.00"
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "3",
+        "productoId": "toner",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "4",
+        "productoId": "papel-a4",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "10"
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "100.000000",
+        "precioUnitario": "118.000000",
+        "descuento": "10.00",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "combo-silla",
+        "promocionVersion": 1,
+        "baseImponible": "90.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "16.20",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "106.20",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "100.000000",
+        "precioUnitario": "118.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "100.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "18.00",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "118.00",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "3",
+        "valorUnitario": "10.000000",
+        "precioUnitario": "11.800000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "10.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "1.80",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "11.80",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "4",
+        "valorUnitario": "10.000000",
+        "precioUnitario": "11.800000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "10.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "1.80",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "11.80",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "210.00",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "37.80",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "10.00",
+      "total": "247.80"
+    }
+  }
+}

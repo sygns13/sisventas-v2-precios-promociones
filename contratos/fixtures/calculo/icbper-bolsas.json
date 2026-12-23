@@ -1,0 +1,83 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "icbper-bolsas",
+  "marca": "corregir",
+  "descripcion": "ICBPER por línea y por unidad base: 1 paquete de 3 bolsas = 3 × 0.50. No lleva IGV.",
+  "origen": [
+    "caracterizacion/escenarios/precios/icbper-bolsas",
+    "IGV-11; L6"
+  ],
+  "legado": {
+    "nota": "Mismo total, pero el ICBPER es por documento y no se guarda aparte.",
+    "total": "119.50"
+  },
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": "0.50",
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "bolsa-x3",
+        "cantidad": "1",
+        "factor": "3",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "118.00"
+        },
+        "afectacionIgv": "10",
+        "icbper": true
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "100.000000",
+        "precioUnitario": "118.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "100.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "18.00",
+        "isc": "0.00",
+        "icbper": "1.50",
+        "total": "119.50",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "100.00",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "18.00",
+      "isc": "0.00",
+      "icbper": "1.50",
+      "descuentos": "0.00",
+      "total": "119.50"
+    }
+  }
+}
