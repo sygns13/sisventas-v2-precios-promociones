@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EstablecimientoActualizado v1",
+  "description": "Alta, modificación, activación o desactivación de un establecimiento (H-ORG-03). Estado completo. Subject NATS: sv.organizacion.establecimiento_actualizado.v1. Productor: organizacion. Sobre subject = id del establecimiento; aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.EstablecimientoActualizado.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/Establecimiento"
+    }
+  }
+}

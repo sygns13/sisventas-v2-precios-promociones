@@ -55,6 +55,12 @@ impl Nats {
         self.contenedor.start().await.unwrap();
     }
 
+    /// URL del servidor (`SV_NATS_URL`).
+    #[must_use]
+    pub fn url(&self) -> &str {
+        &self.url
+    }
+
     /// Conexión nueva, ya establecida.
     pub async fn conectar(&self) -> ConexionNats {
         let c = conectar(

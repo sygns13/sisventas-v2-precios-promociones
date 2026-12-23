@@ -1,0 +1,65 @@
+# Fragmento de compose de precios (perfil servicios). Lo incluye plataforma/compose.servicios.yaml
+# con `include:`; las variables salen de plataforma/versions.env y plataforma/.env.
+# Levantar: `task up` (en este repo) o `task up:precios` (en plataforma).
+services:
+  precios:
+    build:
+      context: .
+      args:
+        SV_IMG_RUST: ${SV_IMG_RUST:?falta plataforma/versions.env}
+        SV_IMG_DISTROLESS_CC: ${SV_IMG_DISTROLESS_CC:?falta plataforma/versions.env}
+    image: sisventas-v2/precios:local
+    profiles: [servicios]
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+    environment:
+      SV_ENV: ${SV_ENV:-local}
+      SV_VERSION: local
+      SV_OTEL_ENDPOINT: http://otel-collector:4317
+      SV_HTTP_ADDR: ":8080"
+      # gRPC interno (06 design §3.1): precios:9090 en sv-internal; sin label de Traefik ni puerto publicado
+      SV_GRPC_ADDR: ":9090"
+      # JWT del IdP (ADR-019): iss = URL pública; JWKS por la red interna (R127)
+      SV_IDP_ISSUER: https://auth.${SV_DOMINIO:-sisventas.localhost}/realms/sisventas
+      SV_IDP_JWKS_URL: http://keycloak:8080/realms/sisventas/protocol/openid-connect/certs
+      # Llamadas a Catálogo y Organización con la cuenta svc-precios (R440)
+      SV_IDP_TOKEN_URL: http://keycloak:8080/realms/sisventas/protocol/openid-connect/token
+      SV_IDP_CLIENT_ID: svc-precios
+      SV_IDP_CLIENT_SECRET: ${SV_IDP_CLIENT_PRECIOS_SECRET:?falta plataforma/.env (task env)}
+      SV_CATALOGO_URL: http://catalogo:9090
+      SV_ORGANIZACION_URL: http://organizacion:9090
+      SV_PG_DSN_APP: postgres://precios_app:${SV_PG_PRECIOS_APP_PASSWORD:?falta plataforma/.env}@postgres:5432/precios?sslmode=disable
+      SV_PG_DSN_OWNER: postgres://precios_owner:${SV_PG_PRECIOS_OWNER_PASSWORD:?}@postgres:5432/precios?sslmode=disable
+      SV_PG_DSN_RELAY: postgres://precios_relay:${SV_PG_PRECIOS_RELAY_PASSWORD:?}@postgres:5432/precios?sslmode=disable
+      SV_NATS_URL: nats://nats:4222
+      SV_NATS_USER: precios
+      SV_NATS_PASSWORD: ${SV_NATS_PRECIOS_PASSWORD:?}
+    networks: [sv-edge, sv-internal]
+    labels:
+      traefik.enable: "true"
+      traefik.http.routers.precios.rule: Host(`app.${SV_DOMINIO:-sisventas.localhost}`) && PathPrefix(`/api/precios`)
+      traefik.http.routers.precios.entrypoints: websecure
+      # Rate limit primero (también cuenta los 401) y luego ForwardAuth (authz); el servicio vuelve a validar el JWT
+      # (02-identidad design §3, R143). plataforma: task borde:verificar
+      traefik.http.routers.precios.middlewares: sv-ratelimit@file,sv-forwardauth@file
+      traefik.http.services.precios.loadbalancer.server.port: "8080"
+    healthcheck:
+      test: ["CMD", "/precios", "salud"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 10s
+    mem_limit: 128m
+
+networks:
+  sv-edge:
+    name: sv-edge
+    external: true
+  sv-internal:
+    name: sv-internal
+    external: true

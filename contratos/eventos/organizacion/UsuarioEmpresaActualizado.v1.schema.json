@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UsuarioEmpresaActualizado v1",
+  "description": "Cambio de perfil, roles, establecimientos o estado (H-ORG-07, H-ORG-08, reconciliador §6.4). Subject NATS: sv.organizacion.usuario_empresa_actualizado.v1. Productor: organizacion. Sobre subject = id del usuario (sub del IdP); aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.UsuarioEmpresaActualizado.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/UsuarioEmpresa"
+    }
+  }
+}

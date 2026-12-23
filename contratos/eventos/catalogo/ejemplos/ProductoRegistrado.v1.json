@@ -1,0 +1,46 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d2e01",
+  "source": "/sisventas/catalogo",
+  "type": "pe.sisventas.catalogo.ProductoRegistrado.v1",
+  "subject": "01938f00-0000-7000-8000-0000000d0001",
+  "time": "2026-12-22T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-000000000101",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 1,
+  "data": {
+    "id": "01938f00-0000-7000-8000-0000000d0001",
+    "codigo": "PAP-A4-75",
+    "nombre": "Papel bond A4 75 g",
+    "descripcion": null,
+    "tipoItem": "BIEN",
+    "categoriaId": "01938f00-0000-7000-8000-0000000c0001",
+    "marcaId": "01938f00-0000-7000-8000-0000000c0101",
+    "presentacionId": null,
+    "afectacionIgv": "10",
+    "codigoTasa": null,
+    "isc": null,
+    "icbper": false,
+    "codigoProductoSunat": null,
+    "controlaLotes": false,
+    "stockMinimo": "20",
+    "ubicacion": "Pasillo 3",
+    "activo": true,
+    "version": 1,
+    "unidades": [
+      {
+        "id": "01938f00-0000-7000-8000-0000000d0101",
+        "unidadMedidaId": "01938f00-0000-7000-8000-0000000c0302",
+        "nombre": "Paquete",
+        "abreviatura": "PQT",
+        "codigoUnidadSunat": "PK",
+        "factor": "1",
+        "esBase": true,
+        "codigoBarras": "7750000000011",
+        "activo": true
+      }
+    ]
+  }
+}

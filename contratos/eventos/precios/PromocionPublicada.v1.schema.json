@@ -1,0 +1,26 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PromocionPublicada v1",
+  "description": "Una promoción pasa a ACTIVA (H-PRE-02). Estado completo. Subject NATS: sv.precios.promocion_publicada.v1. Productor: precios. Sobre subject = id de la promoción; aggregateversion = version de la promoción (06-precios-promociones design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/precios"
+    },
+    "type": {
+      "const": "pe.sisventas.precios.PromocionPublicada.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/precios.v1.schema.json#/$defs/Promocion",
+      "properties": {
+        "estado": {
+          "const": "ACTIVA"
+        }
+      }
+    }
+  }
+}

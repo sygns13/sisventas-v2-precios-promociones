@@ -1,0 +1,147 @@
+syntax = "proto3";
+
+// Organización: gRPC interno (03-organizacion design §3.2; ADR-003). Solo para
+// reconstruir réplicas y para orgctl: los demás servicios no lo llaman en el
+// camino crítico (usan sus réplicas, ADR-015). Llamado con cuentas de servicio
+// (02 design §2); el tenant viaja en la petición solo para ellas (IDN-R2).
+package sv.organizacion.v1;
+
+// OrganizacionService expone el estado de un tenant y pide instantáneas.
+service OrganizacionService {
+  // ObtenerEstadoTenant devuelve el estado completo de un tenant, para reconstruir réplicas.
+  rpc ObtenerEstadoTenant(ObtenerEstadoTenantRequest) returns (ObtenerEstadoTenantResponse);
+  // SolicitarSnapshots encola un OrganizacionSnapshot por tenant (ADR-015 §7).
+  rpc SolicitarSnapshots(SolicitarSnapshotsRequest) returns (SolicitarSnapshotsResponse);
+}
+
+message ObtenerEstadoTenantRequest {
+  // UUIDv7 del tenant (= id de la empresa, ADR-012).
+  string tenant_id = 1;
+}
+
+message ObtenerEstadoTenantResponse {
+  EstadoTenant estado = 1;
+}
+
+message SolicitarSnapshotsRequest {
+  // Tenants a publicar; vacío = todos (solo svc-migracion).
+  repeated string tenant_ids = 1;
+}
+
+message SolicitarSnapshotsResponse {
+  // Eventos OrganizacionSnapshot encolados en el outbox.
+  int32 eventos_encolados = 1;
+}
+
+// EstadoTenant: mismo contenido que el data de OrganizacionSnapshot.v1.
+message EstadoTenant {
+  Empresa empresa = 1;
+  repeated Establecimiento establecimientos = 2;
+  repeated TasaImpuesto tasas = 3;
+  ModulosEmpresa modulos = 4;
+  PreferenciasEmpresa preferencias = 5;
+  repeated UsuarioResumen usuarios = 6;
+}
+
+message Empresa {
+  // UUIDv7; = tenant_id.
+  string id = 1;
+  // 11 dígitos (ORG-R2).
+  string ruc = 2;
+  string razon_social = 3;
+  optional string nombre_comercial = 4;
+  string direccion_fiscal = 5;
+  // Distrito INEI, 6 dígitos (ORG-R7).
+  string ubigeo = 6;
+  optional string telefono = 7;
+  optional string email = 8;
+  EstadoEmpresa estado = 9;
+  // Concurrencia optimista (ETag).
+  int32 version = 10;
+}
+
+enum EstadoEmpresa {
+  ESTADO_EMPRESA_UNSPECIFIED = 0;
+  ESTADO_EMPRESA_ACTIVA = 1;
+  ESTADO_EMPRESA_SUSPENDIDA = 2;
+}
+
+message Establecimiento {
+  string id = 1;
+  string nombre = 2;
+  // Código interno, único por empresa (L3).
+  string codigo = 3;
+  // Código SUNAT de establecimiento anexo, 4 dígitos; 0000 = domicilio fiscal.
+  string codigo_sunat = 4;
+  bool es_punto_venta = 5;
+  bool es_almacen = 6;
+  string direccion = 7;
+  string ubigeo = 8;
+  // ORG-R6: hereda dirección y ubigeo de la empresa.
+  bool hereda_domicilio_fiscal = 9;
+  bool activo = 10;
+  int32 version = 11;
+}
+
+message TasaImpuesto {
+  string id = 1;
+  // IGV, IVAP… (catálogo SUNAT 05).
+  string codigo_tributo = 2;
+  string nombre = 3;
+  // Decimal como string con 2 decimales, p. ej. "18.00" (ADR-013).
+  string porcentaje = 4;
+  // Fecha ISO 8601 YYYY-MM-DD (America/Lima, ADR-012).
+  string vigente_desde = 5;
+  // Fecha ISO 8601 YYYY-MM-DD; ausente = sin fin.
+  optional string vigente_hasta = 6;
+  bool predeterminada = 7;
+  int32 version = 8;
+}
+
+message ModulosEmpresa {
+  // Código de módulo (INVENTARIO, CAJA, COMPRAS, PROMOCIONES, FACTURACION_ELECTRONICA) → habilitado (ADR-014).
+  map<string, bool> habilitados = 1;
+  // Contador por tenant (P-ORG-11).
+  int32 version = 2;
+}
+
+message PreferenciasEmpresa {
+  // 0 a 5 (L8).
+  int32 impresion_copias = 1;
+  bool impresion_vista_previa = 2;
+  FormatoImpresion impresion_formato = 3;
+  bool mfa_obligatorio_admins = 4;
+  // ISO 4217; solo PEN por ahora.
+  string moneda_predeterminada = 5;
+  int32 version = 6;
+}
+
+enum FormatoImpresion {
+  FORMATO_IMPRESION_UNSPECIFIED = 0;
+  FORMATO_IMPRESION_TICKET_80MM = 1;
+  FORMATO_IMPRESION_A4 = 2;
+}
+
+// UsuarioResumen: perfil en el tenant, sin email ni documento.
+message UsuarioResumen {
+  // sub del IdP.
+  string id = 1;
+  string nombres = 2;
+  string apellidos = 3;
+  // Roles en esta empresa (R54).
+  repeated string roles = 4;
+  bool todos_establecimientos = 5;
+  // Vacío si todos_establecimientos (IDN-R6).
+  repeated string establecimiento_ids = 6;
+  EstadoUsuario estado = 7;
+  int32 version = 8;
+}
+
+enum EstadoUsuario {
+  ESTADO_USUARIO_UNSPECIFIED = 0;
+  ESTADO_USUARIO_PENDIENTE_IDP = 1;
+  ESTADO_USUARIO_INVITADO = 2;
+  ESTADO_USUARIO_ACTIVO = 3;
+  ESTADO_USUARIO_INACTIVO = 4;
+  ESTADO_USUARIO_FALLIDO = 5;
+}

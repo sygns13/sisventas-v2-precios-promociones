@@ -1,0 +1,144 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tipos comunes de los eventos de Organización v1",
+  "description": "Agregados de Organización (03-organizacion design §2 y §5) que comparten los eventos de eventos/organizacion/. Estado completo, no deltas; cada entidad lleva su version (concurrencia optimista).",
+  "$defs": {
+    "uuid": { "type": "string", "format": "uuid" },
+    "ubigeo": { "type": "string", "pattern": "^[0-9]{6}$", "description": "Código de distrito INEI (ORG-R7)." },
+    "ruc": { "type": "string", "pattern": "^(10|15|17|20)[0-9]{9}$" },
+    "fecha": { "type": "string", "format": "date", "description": "Fecha de negocio (America/Lima, ADR-012)." },
+    "porcentaje": {
+      "type": "string",
+      "pattern": "^([1-9][0-9]?\\.[0-9]{2}|0\\.(0[1-9]|[1-9][0-9]))$",
+      "description": "Decimal como string con 2 decimales, 0 < p < 100 (ADR-013, L7)."
+    },
+    "version": { "type": "integer", "minimum": 1 },
+    "textoOpcional": { "type": ["string", "null"] },
+    "Empresa": {
+      "type": "object",
+      "required": ["id", "ruc", "razonSocial", "direccionFiscal", "ubigeo", "estado", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid", "description": "= tenant_id." },
+        "ruc": { "$ref": "#/$defs/ruc" },
+        "razonSocial": { "type": "string", "minLength": 1 },
+        "nombreComercial": { "$ref": "#/$defs/textoOpcional" },
+        "direccionFiscal": { "type": "string", "minLength": 1 },
+        "ubigeo": { "$ref": "#/$defs/ubigeo" },
+        "telefono": { "$ref": "#/$defs/textoOpcional" },
+        "email": { "type": ["string", "null"], "format": "email" },
+        "estado": { "enum": ["ACTIVA", "SUSPENDIDA"] },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "Establecimiento": {
+      "type": "object",
+      "required": [
+        "id", "nombre", "codigo", "codigoSunat", "esPuntoVenta", "esAlmacen",
+        "direccion", "ubigeo", "heredaDomicilioFiscal", "activo", "version"
+      ],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "nombre": { "type": "string", "minLength": 1 },
+        "codigo": { "type": "string", "minLength": 1 },
+        "codigoSunat": { "type": "string", "pattern": "^[0-9]{4}$", "description": "Código de establecimiento anexo; 0000 = domicilio fiscal." },
+        "esPuntoVenta": { "type": "boolean" },
+        "esAlmacen": { "type": "boolean" },
+        "direccion": { "type": "string", "minLength": 1 },
+        "ubigeo": { "$ref": "#/$defs/ubigeo" },
+        "heredaDomicilioFiscal": { "type": "boolean", "description": "ORG-R6." },
+        "activo": { "type": "boolean" },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "TasaImpuesto": {
+      "type": "object",
+      "required": ["id", "codigoTributo", "nombre", "porcentaje", "vigenteDesde", "predeterminada", "version"],
+      "properties": {
+        "id": { "$ref": "#/$defs/uuid" },
+        "codigoTributo": { "type": "string", "minLength": 1, "description": "IGV, IVAP… (catálogo SUNAT 05)." },
+        "nombre": { "type": "string", "minLength": 1 },
+        "porcentaje": { "$ref": "#/$defs/porcentaje" },
+        "vigenteDesde": { "$ref": "#/$defs/fecha" },
+        "vigenteHasta": { "anyOf": [{ "$ref": "#/$defs/fecha" }, { "type": "null" }] },
+        "predeterminada": { "type": "boolean" },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "ModulosEmpresa": {
+      "type": "object",
+      "description": "Estado completo de los módulos (ADR-014). version: contador por tenant (preguntas.md P-ORG-11).",
+      "required": ["inventario", "caja", "compras", "promociones", "facturacionElectronica", "version"],
+      "properties": {
+        "inventario": { "type": "boolean" },
+        "caja": { "type": "boolean" },
+        "compras": { "type": "boolean" },
+        "promociones": { "type": "boolean" },
+        "facturacionElectronica": { "type": "boolean" },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "PreferenciasEmpresa": {
+      "type": "object",
+      "required": [
+        "impresionCopias", "impresionVistaPrevia", "impresionFormato",
+        "mfaObligatorioAdmins", "monedaPredeterminada", "version"
+      ],
+      "properties": {
+        "impresionCopias": { "type": "integer", "minimum": 0, "maximum": 5 },
+        "impresionVistaPrevia": { "type": "boolean" },
+        "impresionFormato": { "enum": ["TICKET_80MM", "A4"] },
+        "mfaObligatorioAdmins": { "type": "boolean" },
+        "monedaPredeterminada": { "enum": ["PEN"] },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "UsuarioEmpresa": {
+      "type": "object",
+      "description": "Perfil del usuario en el tenant (sin email ni documento: datos personales mínimos en eventos).",
+      "required": ["usuarioId", "nombres", "apellidos", "roles", "todosEstablecimientos", "establecimientoIds", "estado", "version"],
+      "properties": {
+        "usuarioId": { "$ref": "#/$defs/uuid", "description": "sub del IdP." },
+        "nombres": { "type": "string", "minLength": 1 },
+        "apellidos": { "type": "string", "minLength": 1 },
+        "roles": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" },
+          "description": "Roles en esta empresa (R54)."
+        },
+        "todosEstablecimientos": { "type": "boolean" },
+        "establecimientoIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/uuid" },
+          "description": "Vacío si todosEstablecimientos (IDN-R6)."
+        },
+        "estado": { "enum": ["PENDIENTE_IDP", "INVITADO", "ACTIVO", "INACTIVO", "FALLIDO"] },
+        "version": { "$ref": "#/$defs/version" }
+      }
+    },
+    "SerieInicial": {
+      "type": "object",
+      "description": "Serie que Ventas crea al consumir EmpresaRegistrada (ADR-009 punto 8). La lista concreta es P-ORG-02.",
+      "required": ["tipo", "serie"],
+      "properties": {
+        "tipo": { "enum": ["01", "03", "07", "NV"], "description": "Catálogo SUNAT 01 (01 factura, 03 boleta, 07 NC) o NV nota de venta (09 design §2)." },
+        "serie": { "type": "string", "pattern": "^[A-Z0-9]{4}$" },
+        "establecimientoId": { "$ref": "#/$defs/uuid", "description": "Ausente = serie general." }
+      }
+    },
+    "EstadoTenant": {
+      "type": "object",
+      "description": "Estado completo de un tenant (= ObtenerEstadoTenantResponse.estado del gRPC).",
+      "required": ["empresa", "establecimientos", "tasas", "modulos", "preferencias", "usuarios"],
+      "properties": {
+        "empresa": { "$ref": "#/$defs/Empresa" },
+        "establecimientos": { "type": "array", "items": { "$ref": "#/$defs/Establecimiento" } },
+        "tasas": { "type": "array", "items": { "$ref": "#/$defs/TasaImpuesto" } },
+        "modulos": { "$ref": "#/$defs/ModulosEmpresa" },
+        "preferencias": { "$ref": "#/$defs/PreferenciasEmpresa" },
+        "usuarios": { "type": "array", "items": { "$ref": "#/$defs/UsuarioEmpresa" } }
+      }
+    }
+  }
+}

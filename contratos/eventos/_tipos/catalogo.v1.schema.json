@@ -1,0 +1,401 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tipos comunes de los eventos de Catálogo v1",
+  "description": "Agregados de Catálogo (04-catalogo design §2 y §4) que comparten los eventos de eventos/catalogo/. Estado completo, no deltas; cada entidad lleva su version (concurrencia optimista).",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "textoOpcional": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "decimal": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
+      "description": "Decimal ≥ 0 como string, hasta 6 decimales (ADR-013)."
+    },
+    "decimalPositivo": {
+      "allOf": [
+        {
+          "$ref": "#/$defs/decimal"
+        },
+        {
+          "not": {
+            "pattern": "^0(\\.0+)?$"
+          }
+        }
+      ],
+      "description": "Decimal > 0 como string, hasta 6 decimales (ADR-013)."
+    },
+    "porcentaje": {
+      "type": "string",
+      "pattern": "^(100(\\.0{1,6})?|[1-9]?[0-9](\\.[0-9]{1,6})?)$",
+      "not": {
+        "pattern": "^0(\\.0+)?$"
+      },
+      "description": "Porcentaje como string, 0 < p ≤ 100, hasta 6 decimales (ADR-013)."
+    },
+    "codigoUnidadSunat": {
+      "type": "string",
+      "pattern": "^[0-9A-Z]{2,3}$",
+      "description": "Catálogo SUNAT 03 (CAT-R8)."
+    },
+    "Isc": {
+      "description": "ISC del ítem (P-SUN-22). sistema: catálogo SUNAT 08 (01 al valor, 02 monto fijo, 03 precio de venta al público).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "sistema",
+            "tasa"
+          ],
+          "properties": {
+            "sistema": {
+              "enum": [
+                "01",
+                "03"
+              ]
+            },
+            "tasa": {
+              "$ref": "#/$defs/porcentaje"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "sistema",
+            "monto"
+          ],
+          "properties": {
+            "sistema": {
+              "enum": [
+                "02"
+              ]
+            },
+            "monto": {
+              "$ref": "#/$defs/decimalPositivo",
+              "description": "Soles por unidad base."
+            }
+          }
+        }
+      ]
+    },
+    "ProductoUnidad": {
+      "type": "object",
+      "description": "Unidad de venta del producto.",
+      "required": [
+        "id",
+        "unidadMedidaId",
+        "nombre",
+        "abreviatura",
+        "codigoUnidadSunat",
+        "factor",
+        "esBase",
+        "activo"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "unidadMedidaId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Nombre de la unidad de medida."
+        },
+        "abreviatura": {
+          "type": "string",
+          "minLength": 1
+        },
+        "codigoUnidadSunat": {
+          "$ref": "#/$defs/codigoUnidadSunat"
+        },
+        "factor": {
+          "$ref": "#/$defs/decimalPositivo",
+          "description": "Unidades base que contiene; la base es 1 (CAT-R3)."
+        },
+        "esBase": {
+          "type": "boolean"
+        },
+        "codigoBarras": {
+          "$ref": "#/$defs/textoOpcional",
+          "description": "Único por tenant, sin distinguir mayúsculas (CAT-R1)."
+        },
+        "activo": {
+          "type": "boolean"
+        }
+      }
+    },
+    "Unidades": {
+      "type": "array",
+      "description": "Todas las unidades del producto, activas o no; exactamente una es la base (CAT-R3).",
+      "items": {
+        "$ref": "#/$defs/ProductoUnidad"
+      },
+      "contains": {
+        "required": [
+          "esBase"
+        ],
+        "properties": {
+          "esBase": {
+            "const": true
+          }
+        }
+      },
+      "minContains": 1,
+      "maxContains": 1
+    },
+    "Producto": {
+      "type": "object",
+      "description": "Estado completo del producto con sus unidades. version cubre también a las unidades.",
+      "required": [
+        "id",
+        "codigo",
+        "nombre",
+        "tipoItem",
+        "categoriaId",
+        "afectacionIgv",
+        "icbper",
+        "controlaLotes",
+        "activo",
+        "version",
+        "unidades"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "codigo": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Único por tenant, sin distinguir mayúsculas (CAT-R1)."
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1
+        },
+        "descripcion": {
+          "$ref": "#/$defs/textoOpcional"
+        },
+        "tipoItem": {
+          "enum": [
+            "BIEN",
+            "SERVICIO"
+          ],
+          "description": "SERVICIO está reservado (CAT-R9)."
+        },
+        "categoriaId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "marcaId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "presentacionId": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "afectacionIgv": {
+          "type": "string",
+          "pattern": "^[0-9]{2}$",
+          "description": "Catálogo SUNAT 07 (CAT-R8)."
+        },
+        "codigoTasa": {
+          "$ref": "#/$defs/textoOpcional",
+          "description": "Nombre de la tasa de Organización; null o ausente = predeterminada del tenant (P-IGV-01)."
+        },
+        "isc": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Isc"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null o ausente = no afecto a ISC."
+        },
+        "icbper": {
+          "type": "boolean"
+        },
+        "codigoProductoSunat": {
+          "$ref": "#/$defs/textoOpcional",
+          "description": "Catálogo SUNAT 25 (formato por verificar en 11-facturacion-sunat)."
+        },
+        "controlaLotes": {
+          "type": "boolean"
+        },
+        "stockMinimo": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/decimal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "En unidad base."
+        },
+        "ubicacion": {
+          "$ref": "#/$defs/textoOpcional"
+        },
+        "activo": {
+          "type": "boolean"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "unidades": {
+          "$ref": "#/$defs/Unidades"
+        }
+      }
+    },
+    "Referencia": {
+      "type": "object",
+      "description": "Maestro del catálogo. Las de tipo UNIDAD llevan además abreviatura, codigoSunat y factorSugerido.",
+      "required": [
+        "tipo",
+        "id",
+        "nombre",
+        "activo",
+        "version"
+      ],
+      "properties": {
+        "tipo": {
+          "enum": [
+            "CATEGORIA",
+            "MARCA",
+            "PRESENTACION",
+            "UNIDAD"
+          ]
+        },
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1
+        },
+        "activo": {
+          "type": "boolean"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "abreviatura": {
+          "type": "string",
+          "minLength": 1
+        },
+        "codigoSunat": {
+          "$ref": "#/$defs/codigoUnidadSunat"
+        },
+        "factorSugerido": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/decimalPositivo"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "if": {
+        "properties": {
+          "tipo": {
+            "const": "UNIDAD"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "abreviatura",
+          "codigoSunat"
+        ]
+      }
+    },
+    "UnidadesProducto": {
+      "type": "object",
+      "description": "Unidades de venta de un producto tras el cambio.",
+      "required": [
+        "productoId",
+        "unidades",
+        "version"
+      ],
+      "properties": {
+        "productoId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "unidades": {
+          "$ref": "#/$defs/Unidades"
+        },
+        "version": {
+          "$ref": "#/$defs/version",
+          "description": "Versión del producto (la misma que en ProductoActualizado)."
+        }
+      }
+    },
+    "PaginaSnapshot": {
+      "type": "object",
+      "description": "Página de la instantánea del catálogo de un tenant, activos e inactivos. Los maestros van antes que los productos que los usan. Un catálogo vacío es una sola página sin elementos.",
+      "required": [
+        "snapshotId",
+        "pagina",
+        "totalPaginas",
+        "referencias",
+        "productos"
+      ],
+      "properties": {
+        "snapshotId": {
+          "$ref": "#/$defs/uuid",
+          "description": "Igual en todas las páginas de la misma instantánea."
+        },
+        "pagina": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "totalPaginas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "referencias": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Referencia"
+          }
+        },
+        "productos": {
+          "type": "array",
+          "maxItems": 500,
+          "items": {
+            "$ref": "#/$defs/Producto"
+          },
+          "description": "El productor corta antes de 500 si el evento se acerca al límite de mensaje de NATS (1 MB)."
+        }
+      }
+    }
+  }
+}

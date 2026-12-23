@@ -1,0 +1,27 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d1e09",
+  "source": "/sisventas/organizacion",
+  "type": "pe.sisventas.organizacion.UsuarioEmpresaDesactivado.v1",
+  "subject": "7d1f2c3a-4b5e-4f60-8a71-92b3c4d5e6f7",
+  "time": "2026-12-15T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-000000000009",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 3,
+  "data": {
+    "usuarioId": "7d1f2c3a-4b5e-4f60-8a71-92b3c4d5e6f7",
+    "nombres": "Ana",
+    "apellidos": "Pérez Ruiz",
+    "roles": [
+      "vendedor"
+    ],
+    "todosEstablecimientos": false,
+    "establecimientoIds": [
+      "01938f00-0000-7000-8000-0000000a0000"
+    ],
+    "estado": "INACTIVO",
+    "version": 3
+  }
+}

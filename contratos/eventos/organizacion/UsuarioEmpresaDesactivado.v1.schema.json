@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UsuarioEmpresaDesactivado v1",
+  "description": "Desactivación de un usuario (H-ORG-07): deshabilitado en el IdP y sesiones cerradas. Subject NATS: sv.organizacion.usuario_empresa_desactivado.v1. Productor: organizacion. Sobre subject = id del usuario (sub del IdP); aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.UsuarioEmpresaDesactivado.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/UsuarioEmpresa"
+    }
+  }
+}

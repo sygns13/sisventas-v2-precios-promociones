@@ -1,0 +1,173 @@
+syntax = "proto3";
+
+// Precios: gRPC interno del motor de cálculo (06-precios-promociones design
+// §3.1; ADR-003, ADR-013). Llamado por Ventas y Compras con cuentas de servicio
+// (02 design §2); el tenant viaja en la petición solo para ellas (IDN-R2).
+//
+// Decimales como string (ADR-013), fechas ISO en America/Lima (ADR-012).
+//
+// Errores: INVALID_ARGUMENT (decimal mal formado, cantidad ≤ 0),
+// FAILED_PRECONDITION (documento rechazado: DetalleRechazo en los detalles del
+// status, con un código por línea) y NOT_FOUND (producto desconocido, también
+// tras consultar a Catálogo).
+package sv.precios.v1;
+
+// MotorPreciosService calcula importes, descuentos e impuestos. Una sola fórmula para
+// todo el sistema (ADR-013 punto 6).
+service MotorPreciosService {
+  // Cotizar resuelve precios y promociones y calcula el documento (H-PRE-03). Plazo recomendado: 300 ms.
+  rpc Cotizar(CotizarRequest) returns (CotizarResponse);
+  // CalcularImpuestos desglosa los impuestos de una compra: costos dados, sin listas ni promociones.
+  rpc CalcularImpuestos(CalcularImpuestosRequest) returns (CalcularImpuestosResponse);
+  // SolicitarSnapshots encola las páginas de PreciosSnapshot de cada tenant (ADR-015 §7).
+  rpc SolicitarSnapshots(SolicitarSnapshotsRequest) returns (SolicitarSnapshotsResponse);
+}
+
+message CotizarRequest {
+  // UUIDv7 del tenant.
+  string tenant_id = 1;
+  string establecimiento_id = 2;
+  // Fecha de emisión (AAAA-MM-DD).
+  string fecha = 3;
+  // Vacío = la lista del establecimiento o la predeterminada (H-PRE-01).
+  string lista_id = 4;
+  repeated LineaEntrada lineas = 5;
+  // Rol del usuario, para el tope del descuento manual (PRE-R6).
+  string rol_usuario = 6;
+}
+
+message LineaEntrada {
+  // Identificador de la línea en el documento de origen.
+  string linea_id = 1;
+  string producto_id = 2;
+  string producto_unidad_id = 3;
+  // En la unidad de venta; > 0, hasta 6 decimales.
+  string cantidad = 4;
+  // Ausente = sin descuento manual.
+  DescuentoManual descuento = 5;
+  // Vacío = precio de lista. Ventas ya validó ventas:precio-manual (H-PRE-04).
+  string precio_manual = 6;
+}
+
+// DescuentoManual: en la base de la lista (R419).
+message DescuentoManual {
+  oneof valor {
+    // Porcentaje del importe de la línea.
+    string porcentaje = 1;
+    // Soles por línea.
+    string monto = 2;
+  }
+}
+
+message CotizarResponse {
+  // En el orden de la petición.
+  repeated LineaCalculada lineas = 1;
+  Totales totales = 2;
+  repeated Advertencia advertencias = 3;
+}
+
+// LineaCalculada: montos con 2 decimales y unitarios con 6.
+message LineaCalculada {
+  string linea_id = 1;
+  // Sin impuestos, antes del descuento.
+  string valor_unitario = 2;
+  // Con ISC e IGV y sin ICBPER, antes del descuento.
+  string precio_unitario = 3;
+  // Sin impuestos, ya restado de la base (R432).
+  string descuento = 4;
+  string base_imponible = 5;
+  // Catálogo SUNAT 07: 10, 20 o 30 (R424).
+  string afectacion_igv = 6;
+  // Porcentaje; 0.00 si no es gravada.
+  string tasa_igv = 7;
+  string igv = 8;
+  string isc = 9;
+  string icbper = 10;
+  // Base + ISC + IGV + ICBPER.
+  string total = 11;
+  // Vacío = sin promoción.
+  string promocion_id = 12;
+  // PROMOCION, MANUAL o NINGUNO.
+  string origen_descuento = 13;
+  // Vacío en CalcularImpuestos.
+  string lista_id = 14;
+  int32 lista_version = 15;
+  int32 promocion_version = 16;
+  bool precio_manual = 17;
+  // Reservado: hoy una línea sin precio rechaza el documento (R434).
+  bool sin_precio = 18;
+  // Nombre de la tasa aplicada; vacío si no es gravada (PRE-R7, R435).
+  string codigo_tasa = 19;
+  int32 tasa_version = 20;
+}
+
+message Totales {
+  string gravado = 1;
+  string exonerado = 2;
+  string inafecto = 3;
+  string igv = 4;
+  string isc = 5;
+  string icbper = 6;
+  // Sin impuestos, ya restados de las bases.
+  string descuentos = 7;
+  string total = 8;
+  // Bases de las líneas con ISC; no suma al total (R435).
+  string afecto_isc = 9;
+}
+
+message Advertencia {
+  // Vacío = de todo el documento.
+  string linea_id = 1;
+  string codigo = 2;
+  string mensaje = 3;
+}
+
+// CalcularImpuestosRequest: líneas de una compra (08; P-REG-17).
+message CalcularImpuestosRequest {
+  // UUIDv7 del tenant.
+  string tenant_id = 1;
+  // Fecha del documento (AAAA-MM-DD): resuelve la tasa y el ICBPER vigentes.
+  string fecha = 2;
+  // Los costos incluyen ISC e IGV (nunca ICBPER).
+  bool incluye_impuesto = 3;
+  repeated LineaCosto lineas = 4;
+}
+
+message LineaCosto {
+  string linea_id = 1;
+  string producto_id = 2;
+  string producto_unidad_id = 3;
+  // En la unidad de compra; > 0, hasta 6 decimales.
+  string cantidad = 4;
+  // Por unidad de compra; ≥ 0, hasta 6 decimales.
+  string costo_unitario = 5;
+  // Descuento del proveedor; sin tope por rol. Ausente = sin descuento.
+  DescuentoManual descuento = 6;
+}
+
+message CalcularImpuestosResponse {
+  // En el orden de la petición; sin lista ni promoción.
+  repeated LineaCalculada lineas = 1;
+  Totales totales = 2;
+}
+
+// DetalleRechazo va en los detalles de un status FAILED_PRECONDITION.
+message DetalleRechazo {
+  repeated ErrorLinea errores = 1;
+}
+
+message ErrorLinea {
+  string linea_id = 1;
+  // SIN_PRECIO, DESCUENTO_SUPERA_TOPE… (06 design §4.1).
+  string codigo = 2;
+}
+
+message SolicitarSnapshotsRequest {
+  // Tenants a publicar; vacío = todos (solo svc-migracion).
+  repeated string tenant_ids = 1;
+}
+
+message SolicitarSnapshotsResponse {
+  // Eventos PreciosSnapshot (páginas) encolados en el outbox.
+  int32 eventos_encolados = 1;
+}

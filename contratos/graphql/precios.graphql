@@ -1,0 +1,135 @@
+# Subgrafo de lectura de Precios y promociones (06-precios-promociones design §3.3; ADR-008, Cosmo).
+# Tenant siempre del token (PRE-R8); todo requiere precios:leer (requirements §5.1).
+extend schema @link(url: "https://specs.apollo.dev/federation/v2.5", import: ["@key"])
+
+type Query {
+  "activo sin valor = todas."
+  listasPrecios(activo: Boolean): [ListaPrecios!]!
+  "Ítems por nombre o código del producto. pagina empieza en 0."
+  itemsLista(listaId: ID!, buscar: String, categoriaId: ID, pagina: Int = 0, tamano: Int = 50): ItemListaPagina!
+  "estado sin valor = todas."
+  promociones(estado: EstadoPromocion): [Promocion!]!
+  "Topes del descuento manual por rol (PRE-R6). Un rol ausente no tiene tope adicional."
+  politicaDescuento: [TopeDescuento!]!
+}
+
+type ProductoUnidad @key(fields: "id") {
+  id: ID!
+  "null = sin precio. Sin listaId: la del establecimiento y, si no, la predeterminada (H-PRE-01)."
+  precio(establecimientoId: ID, listaId: ID): PrecioVigente
+}
+
+type Producto @key(fields: "id") {
+  id: ID!
+  "Promoción activa que alcanza al producto, si hay."
+  promocionVigente(establecimientoId: ID): Promocion
+}
+
+type PrecioVigente {
+  "Sin impuestos."
+  valorUnitario: Decimal!
+  "Con ISC e IGV, sin ICBPER."
+  precioConImpuesto: Decimal!
+  lista: ListaPrecios!
+  "Sale del precio de la unidad base × factor (L2)."
+  derivado: Boolean!
+}
+
+type ListaPrecios {
+  id: ID!
+  nombre: String!
+  "PEN."
+  moneda: String!
+  "Los valores de sus ítems incluyen ISC e IGV (ADR-013)."
+  incluyeImpuesto: Boolean!
+  predeterminada: Boolean!
+  derivarPorFactor: Boolean!
+  redondeoDerivado: RedondeoDerivado!
+  vigenteDesde: Date!
+  "Inclusive; null = sin fin."
+  vigenteHasta: Date
+  "Vacío = disponible para todos."
+  establecimientoIds: [ID!]!
+  activo: Boolean!
+  "Para If-Match en PUT /listas/{id}."
+  version: Int!
+}
+
+type ItemLista {
+  id: ID!
+  producto: Producto!
+  productoUnidad: ProductoUnidad!
+  "En la base de la lista (con o sin impuesto)."
+  valor: Decimal!
+  version: Int!
+}
+
+type ItemListaPagina {
+  items: [ItemLista!]!
+  total: Int!
+  pagina: Int!
+  tamano: Int!
+}
+
+type Promocion {
+  id: ID!
+  nombre: String!
+  tipo: TipoPromocion!
+  "Texto para la pantalla, con los nombres de productos, categorías o marcas."
+  aplicaA: String!
+  "Según el tipo: contratos/esquemas/promociones."
+  regla: JSON!
+  beneficio: Beneficio!
+  vigenteDesde: DateTime!
+  vigenteHasta: DateTime!
+  todosEstablecimientos: Boolean!
+  "Vacío si todosEstablecimientos."
+  establecimientoIds: [ID!]!
+  estado: EstadoPromocion!
+  "Para If-Match en PUT /promociones/{id}."
+  version: Int!
+}
+
+type Beneficio {
+  tipo: TipoBeneficio!
+  "Porcentaje, o soles por unidad base (R422)."
+  valor: Decimal!
+}
+
+type TopeDescuento {
+  rol: String!
+  "null = sin tope adicional."
+  topePorcentaje: Decimal
+}
+
+enum RedondeoDerivado {
+  "Como el legado (candidato 25)."
+  TRUNCAR_2
+  HALF_UP_2
+}
+
+enum TipoPromocion {
+  VOLUMEN
+  COMBO
+  CATEGORIA
+  MARCA
+  PRODUCTO
+}
+
+enum TipoBeneficio {
+  PORCENTAJE
+  MONTO_UNITARIO
+}
+
+enum EstadoPromocion {
+  PROGRAMADA
+  ACTIVA
+  VENCIDA
+  PAUSADA
+}
+
+scalar Date
+scalar DateTime
+"String decimal (ADR-013)."
+scalar Decimal
+scalar JSON

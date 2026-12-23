@@ -7,7 +7,7 @@ use opentelemetry_sdk::propagation::TraceContextPropagator;
 use tracing::Span;
 use tracing_opentelemetry::OpenTelemetrySpanExt as _;
 
-pub(super) const CABECERA: &str = "traceparent";
+pub(crate) const CABECERA: &str = "traceparent";
 
 /// `traceparent` del *span* actual, si OpenTelemetry está iniciado.
 pub(super) fn actual() -> Option<String> {
@@ -17,7 +17,7 @@ pub(super) fn actual() -> Option<String> {
 }
 
 /// Hace que `span` continúe la traza remota de `traceparent` (si es válido).
-pub(super) fn continuar(span: &Span, traceparent: &str) {
+pub(crate) fn continuar(span: &Span, traceparent: &str) {
     let m = HashMap::from([(CABECERA.to_owned(), traceparent.to_owned())]);
     let padre = TraceContextPropagator::new().extract_with_context(&Context::new(), &m);
     // Solo falla sin OpenTelemetry o con el span ya iniciado: queda sin padre.
@@ -25,7 +25,7 @@ pub(super) fn continuar(span: &Span, traceparent: &str) {
 }
 
 /// `^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`
-pub(super) fn es_valida(t: &str) -> bool {
+pub(crate) fn es_valida(t: &str) -> bool {
     let hex = |s: &str, n| {
         s.len() == n
             && s.bytes()

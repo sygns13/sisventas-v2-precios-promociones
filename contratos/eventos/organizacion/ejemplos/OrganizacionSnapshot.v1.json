@@ -1,0 +1,109 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d1e0a",
+  "source": "/sisventas/organizacion",
+  "type": "pe.sisventas.organizacion.OrganizacionSnapshot.v1",
+  "subject": "01938f00-0000-7000-8000-00000000e001",
+  "time": "2026-12-15T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-00000000000a",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 1,
+  "data": {
+    "empresa": {
+      "id": "01938f00-0000-7000-8000-00000000e001",
+      "ruc": "20123456789",
+      "razonSocial": "Comercial Andina S.A.C.",
+      "nombreComercial": "Andina",
+      "direccionFiscal": "Av. Luzuriaga 123",
+      "ubigeo": "020101",
+      "telefono": "043421000",
+      "email": "contacto@andina.pe",
+      "estado": "ACTIVA",
+      "version": 1
+    },
+    "establecimientos": [
+      {
+        "id": "01938f00-0000-7000-8000-0000000a0000",
+        "nombre": "Principal",
+        "codigo": "P01",
+        "codigoSunat": "0000",
+        "esPuntoVenta": true,
+        "esAlmacen": true,
+        "direccion": "Av. Luzuriaga 123",
+        "ubigeo": "020101",
+        "heredaDomicilioFiscal": true,
+        "activo": true,
+        "version": 1
+      },
+      {
+        "id": "01938f00-0000-7000-8000-0000000a0001",
+        "nombre": "Almacén Norte",
+        "codigo": "A01",
+        "codigoSunat": "0001",
+        "esPuntoVenta": false,
+        "esAlmacen": true,
+        "direccion": "Jr. Simón Bolívar 450",
+        "ubigeo": "020101",
+        "heredaDomicilioFiscal": false,
+        "activo": true,
+        "version": 3
+      }
+    ],
+    "tasas": [
+      {
+        "id": "01938f00-0000-7000-8000-0000000b0001",
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      },
+      {
+        "id": "01938f00-0000-7000-8000-0000000b0002",
+        "codigoTributo": "IGV",
+        "nombre": "IGV 10,5 % (régimen especial)",
+        "porcentaje": "10.50",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": false,
+        "version": 1
+      }
+    ],
+    "modulos": {
+      "inventario": true,
+      "caja": true,
+      "compras": true,
+      "promociones": true,
+      "facturacionElectronica": true,
+      "version": 1
+    },
+    "preferencias": {
+      "impresionCopias": 1,
+      "impresionVistaPrevia": true,
+      "impresionFormato": "TICKET_80MM",
+      "mfaObligatorioAdmins": true,
+      "monedaPredeterminada": "PEN",
+      "version": 1
+    },
+    "usuarios": [
+      {
+        "usuarioId": "7d1f2c3a-4b5e-4f60-8a71-92b3c4d5e6f7",
+        "nombres": "Ana",
+        "apellidos": "Pérez Ruiz",
+        "roles": [
+          "vendedor"
+        ],
+        "todosEstablecimientos": false,
+        "establecimientoIds": [
+          "01938f00-0000-7000-8000-0000000a0000"
+        ],
+        "estado": "INVITADO",
+        "version": 1
+      }
+    ]
+  }
+}

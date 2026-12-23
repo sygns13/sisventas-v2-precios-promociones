@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ReferenciaCatalogoActualizada v1",
+  "description": "Alta, modificación, activación o desactivación de una categoría, marca, presentación o unidad de medida (H-CAT-02). Estado completo. Subject NATS: sv.catalogo.referencia_catalogo_actualizada.v1. Productor: catalogo. Sobre subject = id del maestro; aggregateversion = version del maestro (04-catalogo design §4).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/catalogo"
+    },
+    "type": {
+      "const": "pe.sisventas.catalogo.ReferenciaCatalogoActualizada.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/catalogo.v1.schema.json#/$defs/Referencia"
+    }
+  }
+}

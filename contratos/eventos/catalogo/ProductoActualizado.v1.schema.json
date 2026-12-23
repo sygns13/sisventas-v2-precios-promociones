@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ProductoActualizado v1",
+  "description": "Modificación o reactivación de un producto, cambio de sus unidades de venta o de los datos de una unidad de medida que usa (H-CAT-01 a H-CAT-03, R328). Estado completo. Subject NATS: sv.catalogo.producto_actualizado.v1. Productor: catalogo. Sobre subject = id del producto; aggregateversion = version del producto (04-catalogo design §4).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/catalogo"
+    },
+    "type": {
+      "const": "pe.sisventas.catalogo.ProductoActualizado.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/catalogo.v1.schema.json#/$defs/Producto"
+    }
+  }
+}

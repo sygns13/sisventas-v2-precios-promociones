@@ -1,0 +1,37 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d1e04",
+  "source": "/sisventas/organizacion",
+  "type": "pe.sisventas.organizacion.TasasImpuestoActualizadas.v1",
+  "subject": "01938f00-0000-7000-8000-00000000e001",
+  "time": "2026-12-15T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-000000000004",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 2,
+  "data": {
+    "tasas": [
+      {
+        "id": "01938f00-0000-7000-8000-0000000b0001",
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      },
+      {
+        "id": "01938f00-0000-7000-8000-0000000b0002",
+        "codigoTributo": "IGV",
+        "nombre": "IGV 10,5 % (régimen especial)",
+        "porcentaje": "10.50",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": false,
+        "version": 1
+      }
+    ]
+  }
+}

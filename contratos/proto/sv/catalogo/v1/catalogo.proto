@@ -1,0 +1,118 @@
+syntax = "proto3";
+
+// Catálogo: gRPC interno (04-catalogo design §3.2; ADR-003). Para reconstruir
+// réplicas, verificar la migración y resolver un producto que aún no llegó a la
+// réplica (06, 07): en operación normal los consumidores leen su réplica
+// (ADR-015). Llamado con cuentas de servicio (02 design §2); el tenant viaja en
+// la petición solo para ellas (IDN-R2).
+package sv.catalogo.v1;
+
+// CatalogoService expone los productos de un tenant y pide instantáneas.
+service CatalogoService {
+  // ObtenerProductos devuelve los productos pedidos, activos o no; los que no
+  // existen en el tenant se omiten.
+  rpc ObtenerProductos(ObtenerProductosRequest) returns (ObtenerProductosResponse);
+  // ListarProductosTenant envía todos los productos del tenant, activos o no, uno por mensaje.
+  rpc ListarProductosTenant(ListarProductosTenantRequest) returns (stream ListarProductosTenantResponse);
+  // SolicitarSnapshots encola las páginas de CatalogoSnapshot de cada tenant (ADR-015 §7).
+  rpc SolicitarSnapshots(SolicitarSnapshotsRequest) returns (SolicitarSnapshotsResponse);
+}
+
+message ObtenerProductosRequest {
+  // UUIDv7 del tenant.
+  string tenant_id = 1;
+  // UUIDv7 de los productos; de 1 a 500 (fuera de rango → INVALID_ARGUMENT).
+  repeated string ids = 2;
+}
+
+message ObtenerProductosResponse {
+  // Sin orden garantizado.
+  repeated Producto productos = 1;
+}
+
+message ListarProductosTenantRequest {
+  // UUIDv7 del tenant.
+  string tenant_id = 1;
+}
+
+message ListarProductosTenantResponse {
+  Producto producto = 1;
+}
+
+message SolicitarSnapshotsRequest {
+  // Tenants a publicar; vacío = todos (solo svc-migracion).
+  repeated string tenant_ids = 1;
+}
+
+message SolicitarSnapshotsResponse {
+  // Eventos CatalogoSnapshot (páginas) encolados en el outbox.
+  int32 eventos_encolados = 1;
+}
+
+// Producto: mismo contenido que el data de los eventos Producto*.v1.
+message Producto {
+  // UUIDv7.
+  string id = 1;
+  // Único por tenant, sin distinguir mayúsculas (CAT-R1).
+  string codigo = 2;
+  string nombre = 3;
+  optional string descripcion = 4;
+  TipoItem tipo_item = 5;
+  string categoria_id = 6;
+  optional string marca_id = 7;
+  optional string presentacion_id = 8;
+  // Catálogo SUNAT 07, 2 dígitos (CAT-R8).
+  string afectacion_igv = 9;
+  // Nombre de la tasa de Organización; ausente = predeterminada del tenant (P-IGV-01).
+  optional string codigo_tasa = 10;
+  // Ausente = no afecto a ISC.
+  optional Isc isc = 11;
+  bool icbper = 12;
+  // Catálogo SUNAT 25.
+  optional string codigo_producto_sunat = 13;
+  bool controla_lotes = 14;
+  // En unidad base; decimal como string (ADR-013).
+  optional string stock_minimo = 15;
+  optional string ubicacion = 16;
+  bool activo = 17;
+  // Concurrencia optimista (ETag); cubre también a las unidades.
+  int32 version = 18;
+  // Todas, activas o no; exactamente una es la base (CAT-R3).
+  repeated ProductoUnidad unidades = 19;
+}
+
+enum TipoItem {
+  TIPO_ITEM_UNSPECIFIED = 0;
+  TIPO_ITEM_BIEN = 1;
+  // Reservado (CAT-R9): en esta entrega no se crean servicios.
+  TIPO_ITEM_SERVICIO = 2;
+}
+
+// Isc: datos del ISC del ítem (P-SUN-22).
+message Isc {
+  // Catálogo SUNAT 08: 01 al valor, 02 monto fijo, 03 precio de venta al público.
+  string sistema = 1;
+  oneof valor {
+    // Porcentaje, 0 < p ≤ 100, hasta 6 decimales; sistemas 01 y 03.
+    string tasa = 2;
+    // Soles por unidad base, > 0, hasta 6 decimales; sistema 02.
+    string monto = 3;
+  }
+}
+
+// ProductoUnidad: unidad de venta de un producto.
+message ProductoUnidad {
+  // UUIDv7.
+  string id = 1;
+  string unidad_medida_id = 2;
+  string nombre = 3;
+  string abreviatura = 4;
+  // Catálogo SUNAT 03 (NIU, BX…).
+  string codigo_unidad_sunat = 5;
+  // Unidades base que contiene; > 0, hasta 6 decimales, como string (ADR-013). La base es 1.
+  string factor = 6;
+  bool es_base = 7;
+  // Único por tenant, sin distinguir mayúsculas (CAT-R1).
+  optional string codigo_barras = 8;
+  bool activo = 9;
+}

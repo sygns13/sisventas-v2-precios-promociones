@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "UnidadVentaProductoActualizada v1",
+  "description": "Cambio de las unidades de venta (H-CAT-03). Se publica junto con ProductoActualizado, con la misma version: quien consume Producto* puede ignorarlo. Estado completo. Subject NATS: sv.catalogo.unidad_venta_producto_actualizada.v1. Productor: catalogo. Sobre subject = id del producto; aggregateversion = version del producto (04-catalogo design §4).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/catalogo"
+    },
+    "type": {
+      "const": "pe.sisventas.catalogo.UnidadVentaProductoActualizada.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/catalogo.v1.schema.json#/$defs/UnidadesProducto"
+    }
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Regla de promoción COMBO v1",
+  "description": "Beneficio en un producto si el documento incluye otros. Campo `regla` de una promoción de tipo COMBO (06-precios-promociones design §3.4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "productoBeneficiadoId",
+    "requiereProductos",
+    "requiereTodos"
+  ],
+  "properties": {
+    "productoBeneficiadoId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "requiereProductos": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "format": "uuid"
+      }
+    },
+    "requiereTodos": {
+      "type": "boolean",
+      "description": "true: todos; false: basta uno."
+    }
+  }
+}
