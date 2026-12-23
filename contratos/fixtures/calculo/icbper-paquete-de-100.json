@@ -1,0 +1,78 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "icbper-paquete-de-100",
+  "marca": "nuevo",
+  "descripcion": "Paquete de 100 bolsas exonerado: ICBPER = 100 × 0.50, sin relación con la afectación.",
+  "origen": [
+    "IGV-11; R422"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": "0.50",
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "bolsas-x100",
+        "cantidad": "1",
+        "factor": "100",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "8.00"
+        },
+        "afectacionIgv": "20",
+        "icbper": true
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "8.000000",
+        "precioUnitario": "8.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "8.00",
+        "afectacionIgv": "20",
+        "codigoTasa": null,
+        "tasaVersion": null,
+        "tasaIgv": "0.00",
+        "igv": "0.00",
+        "isc": "0.00",
+        "icbper": "50.00",
+        "total": "58.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "0.00",
+      "exonerado": "8.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "0.00",
+      "isc": "0.00",
+      "icbper": "50.00",
+      "descuentos": "0.00",
+      "total": "58.00"
+    }
+  }
+}

@@ -1,0 +1,217 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "errores-por-linea",
+  "marca": "nuevo",
+  "descripcion": "Una línea con error rechaza el documento; se informa un código por cada línea con error.",
+  "origen": [
+    "design §3.1; R423, R424, R425"
+  ],
+  "entrada": {
+    "fecha": "2027-01-01",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      },
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV especial",
+        "porcentaje": "10.50",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": "2026-12-31",
+        "predeterminada": false,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "ok",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "2",
+        "productoId": "ivap",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "17"
+      },
+      {
+        "lineaId": "3",
+        "productoId": "exportacion",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "40"
+      },
+      {
+        "lineaId": "4",
+        "productoId": "gratuita",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "11"
+      },
+      {
+        "lineaId": "5",
+        "productoId": "isc-pvp",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "03",
+          "tasa": "10"
+        }
+      },
+      {
+        "lineaId": "6",
+        "productoId": "vencida",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV especial"
+      },
+      {
+        "lineaId": "7",
+        "productoId": "sin-precio",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": null
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "8",
+        "productoId": "cantidad-cero",
+        "cantidad": "0",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "9",
+        "productoId": "bolsa",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "10.00"
+        },
+        "afectacionIgv": "10",
+        "icbper": true
+      },
+      {
+        "lineaId": "10",
+        "productoId": "isc-mayor",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "1.00"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "02",
+          "monto": "2.00"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "errores": [
+      {
+        "lineaId": "2",
+        "codigo": "AFECTACION_NO_SOPORTADA"
+      },
+      {
+        "lineaId": "3",
+        "codigo": "AFECTACION_NO_SOPORTADA"
+      },
+      {
+        "lineaId": "4",
+        "codigo": "AFECTACION_NO_SOPORTADA"
+      },
+      {
+        "lineaId": "5",
+        "codigo": "ISC_SISTEMA_NO_SOPORTADO"
+      },
+      {
+        "lineaId": "6",
+        "codigo": "SIN_TASA_VIGENTE"
+      },
+      {
+        "lineaId": "7",
+        "codigo": "SIN_PRECIO"
+      },
+      {
+        "lineaId": "8",
+        "codigo": "CANTIDAD_INVALIDA"
+      },
+      {
+        "lineaId": "9",
+        "codigo": "SIN_MONTO_ICBPER"
+      },
+      {
+        "lineaId": "10",
+        "codigo": "ISC_SUPERA_VALOR"
+      }
+    ]
+  }
+}

@@ -1,0 +1,26 @@
+[package]
+name = "sv-calculo"
+description = "Motor puro de cálculo de importes, descuentos e impuestos (ADR-013)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+publish.workspace = true
+
+[dependencies]
+time.workspace = true
+rust_decimal.workspace = true
+serde.workspace = true
+
+[dev-dependencies]
+rust_decimal = { workspace = true, features = ["macros"] }
+criterion.workspace = true
+proptest.workspace = true
+serde_json.workspace = true
+
+[[bench]]
+name = "calcular"
+harness = false
+
+[lints]
+workspace = true

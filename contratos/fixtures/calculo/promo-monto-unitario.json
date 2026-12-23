@@ -1,0 +1,128 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "promo-monto-unitario",
+  "marca": "nuevo",
+  "descripcion": "Monto fijo por unidad base, en la base de la lista: six-pack = 6 × 0.50. Si supera el importe se recorta y la base queda en 0.",
+  "origen": [
+    "H-PRE-02; PRE-R5; R422, R426"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [
+      {
+        "id": "menos-0-50",
+        "version": 1,
+        "tipo": "PRODUCTO",
+        "regla": {
+          "productoIds": [
+            "gaseosa",
+            "caramelo"
+          ]
+        },
+        "beneficio": {
+          "tipo": "MONTO_UNITARIO",
+          "valor": "0.50"
+        },
+        "vigenteHasta": "2026-12-31"
+      }
+    ],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "gaseosa",
+        "cantidad": "2",
+        "factor": "6",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "15.00"
+        },
+        "afectacionIgv": "10"
+      },
+      {
+        "lineaId": "2",
+        "productoId": "caramelo",
+        "cantidad": "10",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "0.20"
+        },
+        "afectacionIgv": "10"
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "12.711864",
+        "precioUnitario": "15.000000",
+        "descuento": "5.08",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "menos-0-50",
+        "promocionVersion": 1,
+        "baseImponible": "20.34",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "3.66",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "24.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "0.169492",
+        "precioUnitario": "0.200000",
+        "descuento": "1.69",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "menos-0-50",
+        "promocionVersion": 1,
+        "baseImponible": "0.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "0.00",
+        "isc": "0.00",
+        "icbper": "0.00",
+        "total": "0.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "20.34",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "0.00",
+      "igv": "3.66",
+      "isc": "0.00",
+      "icbper": "0.00",
+      "descuentos": "6.77",
+      "total": "24.00"
+    }
+  }
+}
