@@ -67,7 +67,7 @@
         },
         "version": {
           "$ref": "#/$defs/version",
-          "description": "Versión del ítem."
+          "description": "Versión del ítem. Sigue subiendo si se quita y se vuelve a poner: ordena por (listaId, productoUnidadId)."
         }
       }
     },
@@ -376,7 +376,7 @@
           "items": {
             "$ref": "#/$defs/Precio"
           },
-          "description": "El productor corta antes si el evento se acerca al límite de mensaje de NATS (1 MB)."
+          "description": "Incluye los quitados, con valor null. El productor corta antes si el evento se acerca al límite de mensaje de NATS (1 MB)."
         }
       }
     }

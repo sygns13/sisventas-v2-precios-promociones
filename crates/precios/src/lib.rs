@@ -3,13 +3,18 @@
 //!
 //! - [`servicio`]: arranque y apagado.
 //! - [`replicas`]: copias de Catálogo y Organización, mantenidas por eventos.
+//! - [`listas`]: listas de precios, ítems y qué precio rige (H-PRE-01).
+//! - [`http`]: comandos REST.
 //! - [`grpc`]: `sv.precios.v1.MotorPreciosService`, para Ventas y Compras.
 //! - [`graphql`]: subgrafo de lectura.
 //! - [`remotos`]: llamadas a Catálogo y Organización con el token de servicio.
 
 pub mod config;
+pub mod error;
 pub mod graphql;
 pub mod grpc;
+pub mod http;
+pub mod listas;
 pub mod proto;
 pub mod remotos;
 pub mod replicas;

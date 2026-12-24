@@ -2,15 +2,18 @@
 
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use sqlx::types::Json;
 use sv_calculo::Isc;
 use sv_plataforma::{
+    ErrorCaja,
     datos::TxTenant,
     eventos::{ErrorManejador, Evento, Manejador},
 };
 use uuid::Uuid;
 
 use super::desconocido;
+use crate::proto::catalogo as proto;
 
 const REGISTRADO: &str = "pe.sisventas.catalogo.ProductoRegistrado.v1";
 const ACTUALIZADO: &str = "pe.sisventas.catalogo.ProductoActualizado.v1";
@@ -22,9 +25,10 @@ const SNAPSHOT: &str = "pe.sisventas.catalogo.CatalogoSnapshot.v1";
 /// `ProductoActualizado` de la misma versión, que ya trae las unidades.
 pub(super) const TIPOS: [&str; 5] = [REGISTRADO, ACTUALIZADO, DE_BAJA, REFERENCIA, SNAPSHOT];
 
-#[derive(Deserialize, Serialize)]
+/// Producto con todas sus unidades: `data` de los eventos o respuesta del gRPC.
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct Producto {
+pub struct Producto {
     id: Uuid,
     codigo: String,
     nombre: String,
@@ -39,7 +43,7 @@ struct Producto {
     unidades: Vec<Unidad>,
 }
 
-#[derive(Deserialize, Serialize)]
+#[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Unidad {
     id: Uuid,
@@ -48,6 +52,50 @@ struct Unidad {
     factor: Decimal,
     es_base: bool,
     activo: bool,
+}
+
+impl TryFrom<proto::Producto> for Producto {
+    type Error = ErrorCaja;
+
+    fn try_from(p: proto::Producto) -> Result<Self, ErrorCaja> {
+        let isc = match p.isc {
+            None => None,
+            Some(i) => {
+                let valor = match i.valor.ok_or("isc sin valor")? {
+                    proto::isc::Valor::Tasa(v) => json!({"sistema": i.sistema, "tasa": v}),
+                    proto::isc::Valor::Monto(v) => json!({"sistema": i.sistema, "monto": v}),
+                };
+                Some(serde_json::from_value(valor)?)
+            }
+        };
+        Ok(Self {
+            id: p.id.parse()?,
+            codigo: p.codigo,
+            nombre: p.nombre,
+            categoria_id: p.categoria_id.parse()?,
+            marca_id: p.marca_id.map(|m| m.parse()).transpose()?,
+            afectacion_igv: p.afectacion_igv,
+            codigo_tasa: p.codigo_tasa,
+            isc,
+            icbper: p.icbper,
+            activo: p.activo,
+            version: p.version,
+            unidades: p
+                .unidades
+                .into_iter()
+                .map(|u| {
+                    Ok(Unidad {
+                        id: u.id.parse()?,
+                        nombre: u.nombre,
+                        abreviatura: u.abreviatura,
+                        factor: u.factor.parse()?,
+                        es_base: u.es_base,
+                        activo: u.activo,
+                    })
+                })
+                .collect::<Result<_, ErrorCaja>>()?,
+        })
+    }
 }
 
 #[derive(Deserialize, Serialize)]
@@ -72,19 +120,26 @@ pub struct Catalogo;
 impl Manejador for Catalogo {
     async fn manejar(&self, tx: &mut TxTenant, e: &Evento) -> Result<(), ErrorManejador> {
         match e.tipo.as_str() {
-            REGISTRADO | ACTUALIZADO | DE_BAJA => productos(tx, vec![e.leer()?]).await,
+            REGISTRADO | ACTUALIZADO | DE_BAJA => guardar_productos(tx, vec![e.leer()?]).await,
             REFERENCIA => referencias(tx, vec![e.leer()?]).await,
             SNAPSHOT => {
                 let p: Pagina = e.leer()?;
                 referencias(tx, p.referencias).await?;
-                productos(tx, p.productos).await
+                guardar_productos(tx, p.productos).await
             }
             otro => Err(desconocido(otro)),
         }
     }
 }
 
-async fn productos(tx: &mut TxTenant, productos: Vec<Producto>) -> Result<(), ErrorManejador> {
+/// Guarda los productos que son más nuevos que los de la réplica.
+///
+/// # Errors
+/// Un factor no positivo, o los de la base.
+pub async fn guardar_productos(
+    tx: &mut TxTenant,
+    productos: Vec<Producto>,
+) -> Result<(), ErrorManejador> {
     if let Some(p) = productos
         .iter()
         .find(|p| p.unidades.iter().any(|u| u.factor <= Decimal::ZERO))

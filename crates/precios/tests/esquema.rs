@@ -154,6 +154,7 @@ async fn restricciones_y_privilegios() {
         ("más del 100 %", "UPDATE promociones SET beneficio_valor = 101".into(), "23514"),
         ("tope mayor a 100", "UPDATE politica_descuento SET tope_porcentaje = 100.01".into(), "23514"),
         ("borrar listas", "DELETE FROM listas_precios".into(), CODIGO_SIN_PRIVILEGIO),
+        ("borrar ítems", "DELETE FROM items_lista".into(), CODIGO_SIN_PRIVILEGIO),
         ("borrar promociones", "DELETE FROM promociones".into(), CODIGO_SIN_PRIVILEGIO),
         ("cambiar el ICBPER", "UPDATE montos_icbper SET monto = 0".into(), CODIGO_SIN_PRIVILEGIO),
         ("borrar el ICBPER", "DELETE FROM montos_icbper".into(), CODIGO_SIN_PRIVILEGIO),
@@ -188,4 +189,32 @@ async fn icbper_igual_al_catalogo() {
     .await
     .unwrap();
     assert_eq!(filas, esperado);
+}
+
+/// `SolicitarSnapshots` conoce todas las empresas, pero solo sus ids.
+#[tokio::test]
+async fn empresas_conocidas() {
+    let bd = bd().await;
+    let pool = bd.pool_app().await;
+    let conocidas = async |pool: &PgPool| -> Result<Vec<Uuid>, sqlx::Error> {
+        sqlx::query_scalar("SELECT precios_tenants()")
+            .fetch_all(pool)
+            .await
+    };
+    assert!(conocidas(&pool).await.unwrap().is_empty());
+    // Una por su lista y otra por la réplica de módulos.
+    let lista = format!(
+        "INSERT INTO listas_precios (id, tenant_id, nombre, vigente_desde) VALUES ('{}', '{TENANT_B}', 'L', '2026-01-01')",
+        Uuid::now_v7()
+    );
+    sql(&pool, TENANT_B, &lista).await.unwrap();
+    let e = evento(
+        "organizacion/ejemplos/OrganizacionSnapshot",
+        TENANT_A,
+        |_| {},
+    );
+    aplicar(&pool, &Organizacion, &e).await;
+    assert_eq!(conocidas(&pool).await.unwrap(), [TENANT_A, TENANT_B]);
+    let e = conocidas(&bd.pool_relay().await).await.unwrap_err();
+    assert!(es_codigo(&e, CODIGO_SIN_PRIVILEGIO), "{e}");
 }
