@@ -10,6 +10,8 @@ publish.workspace = true
 [dependencies]
 async-graphql.workspace = true
 axum.workspace = true
+jsonschema.workspace = true
+moka.workspace = true
 prost.workspace = true
 reqwest.workspace = true
 rust_decimal.workspace = true
@@ -35,7 +37,6 @@ tonic-prost-build.workspace = true
 [dev-dependencies]
 futures-util.workspace = true
 http.workspace = true
-jsonschema.workspace = true
 rust_decimal = { workspace = true, features = ["macros"] }
 time = { workspace = true, features = ["macros"] }
 tower.workspace = true

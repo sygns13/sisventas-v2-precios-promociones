@@ -1,4 +1,5 @@
-//! Arranque y apagado: migraciones, HTTP, gRPC, relay del outbox y consumidores.
+//! Arranque y apagado: migraciones, HTTP, gRPC, relay del outbox, consumidores,
+//! job de vigencias y avisos de la caché.
 
 use std::{net::SocketAddr, sync::Arc, time::Duration};
 
@@ -18,10 +19,11 @@ use tonic::transport::{Server, server::TcpIncoming};
 
 use crate::{
     MIGRACIONES,
+    condiciones::CacheCondiciones,
     config::Config,
     graphql,
     grpc::Motor,
-    http,
+    http, promociones,
     proto::precios::motor_precios_service_server::MotorPreciosServiceServer,
     remotos::Remotos,
     replicas::{self, Catalogo, Organizacion},
@@ -39,6 +41,7 @@ pub struct Servicio {
     http: TcpListener,
     grpc: TcpListener,
     app: PgPool,
+    avisos: PgPool,
     relay: PgPool,
     nats_relay: ConexionNats,
     nats_consumidores: ConexionNats,
@@ -64,6 +67,8 @@ impl Servicio {
         .map_err(|_| "las migraciones no terminaron a tiempo")??;
         Ok(Self {
             app: datos::abrir(&cfg.dsn_app, cfg.conexiones).await?,
+            // Aparte: LISTEN retiene la conexión.
+            avisos: datos::abrir(&cfg.dsn_app, 1).await?,
             relay: datos::abrir(&cfg.dsn_relay, CONEXIONES_RELAY).await?,
             // Dos conexiones: un consumidor lento no frena al relay (R86).
             nats_relay: eventos::conectar("precios-relay", &cfg.nats).await?,
@@ -131,6 +136,21 @@ impl Servicio {
             async move {
                 eventos::correr_relay(self.relay, self.nats_relay, OpcionesRelay::default(), fin)
                     .await;
+                Ok(())
+            }
+        });
+        partes.spawn({
+            let (pool, fin) = (self.app.clone(), cancelar.clone());
+            async move {
+                promociones::correr_vigencias(pool, fin).await;
+                Ok(())
+            }
+        });
+        partes.spawn({
+            // La usarán Cotizar (T7) y el simulador (T8).
+            let (cache, fin) = (CacheCondiciones::nueva(self.app.clone()), cancelar.clone());
+            async move {
+                cache.escuchar(self.avisos, fin).await;
                 Ok(())
             }
         });

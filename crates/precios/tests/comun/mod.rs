@@ -7,6 +7,7 @@
     clippy::indexing_slicing
 )]
 
+pub mod app;
 pub mod catalogo;
 
 use std::{fs, future::Future, path::PathBuf, time::Duration};

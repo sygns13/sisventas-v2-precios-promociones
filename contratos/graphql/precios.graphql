@@ -9,7 +9,7 @@ type Query {
   itemsLista(listaId: ID!, buscar: String, categoriaId: ID, pagina: Int = 0, tamano: Int = 50): ItemListaPagina!
   "estado sin valor = todas."
   promociones(estado: EstadoPromocion): [Promocion!]!
-  "Topes del descuento manual por rol (PRE-R6). Un rol ausente no tiene tope adicional."
+  "Topes del descuento manual de los seis roles (PRE-R6). Sin política guardada, los iniciales."
   politicaDescuento: [TopeDescuento!]!
 }
 
@@ -81,6 +81,7 @@ type Promocion {
   regla: JSON!
   beneficio: Beneficio!
   vigenteDesde: DateTime!
+  "Exclusive."
   vigenteHasta: DateTime!
   todosEstablecimientos: Boolean!
   "Vacío si todosEstablecimientos."

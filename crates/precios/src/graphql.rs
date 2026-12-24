@@ -13,6 +13,8 @@ use axum::{Extension, Json, extract::State};
 use sqlx::PgPool;
 use sv_plataforma::{auth::Principal, datos::TxTenant, tenant::TenantId};
 
+use crate::descuentos::Topes;
+
 /// Permiso de todas las consultas.
 const LEER: &str = "precios:leer";
 /// Límite de cada petición.
@@ -81,22 +83,18 @@ pub struct Consultas;
 
 #[Object(name = "Query")]
 impl Consultas {
-    /// Topes del descuento manual por rol (PRE-R6). Un rol ausente no tiene
-    /// tope adicional.
+    /// Topes del descuento manual de los seis roles (PRE-R6). Mientras la
+    /// empresa no guarda su política, los iniciales.
     async fn politica_descuento(
         &self,
         ctx: &Context<'_>,
     ) -> async_graphql::Result<Vec<TopeDescuento>> {
         let mut tx = abrir(ctx).await?;
-        let filas: Vec<(String, Option<rust_decimal::Decimal>)> =
-            sqlx::query_as("SELECT rol, tope_porcentaje FROM politica_descuento ORDER BY rol")
-                .fetch_all(&mut *tx)
-                .await
-                .map_err(|e| de_datos(&e))?;
-        Ok(filas
-            .into_iter()
+        let topes = Topes::leer(&mut tx).await.map_err(|e| de_datos(&e))?;
+        Ok(topes
+            .todos()
             .map(|(rol, tope)| TopeDescuento {
-                rol,
+                rol: rol.to_owned(),
                 tope_porcentaje: tope.map(Decimal),
             })
             .collect())

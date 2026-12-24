@@ -1,4 +1,4 @@
-//! REST de listas de precios (`contratos/openapi/precios.v1.yaml`, design §3.2).
+//! REST de listas, promociones y política de descuento (`contratos/openapi/precios.v1.yaml`, design §3.2).
 
 use std::{sync::Arc, time::Duration};
 
@@ -23,8 +23,10 @@ use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::{
+    descuentos,
     error::Error,
-    listas::{self, Autor, ListaDatos, ListaPrecios},
+    listas::{self, Autor, ListaDatos},
+    promociones::{self, PromocionDatos, Reloj},
     remotos::Remotos,
 };
 
@@ -51,7 +53,10 @@ pub fn rutas(pool: PgPool, remotos: Arc<Remotos>) -> Router {
     let idem = from_fn_with_state(pool.clone(), idempotencia);
     let ruta = |r: &str| format!("{PREFIJO}{r}");
     Router::new()
-        .route(&ruta("/listas"), con(EDITAR, post(crear).route_layer(idem)))
+        .route(
+            &ruta("/listas"),
+            con(EDITAR, post(crear).route_layer(idem.clone())),
+        )
         .route(&ruta("/listas/{id}"), con(EDITAR, put(modificar)))
         .route(
             &ruta("/listas/{id}/predeterminar"),
@@ -68,6 +73,23 @@ pub fn rutas(pool: PgPool, remotos: Arc<Remotos>) -> Router {
             con(EDITAR, delete(quitar_item)),
         )
         .route(&ruta("/listas/{id}/items.csv"), con(LEER, get(exportar)))
+        .route(
+            &ruta("/promociones"),
+            con(EDITAR, post(crear_promocion).route_layer(idem)),
+        )
+        .route(
+            &ruta("/promociones/{id}"),
+            con(EDITAR, put(modificar_promocion)),
+        )
+        .route(&ruta("/promociones/{id}/pausar"), con(EDITAR, post(pausar)))
+        .route(
+            &ruta("/promociones/{id}/reanudar"),
+            con(EDITAR, post(reanudar)),
+        )
+        .route(
+            &ruta("/politica-descuento"),
+            con(EDITAR, put(guardar_politica)),
+        )
         .route(&ruta("/{*resto}"), any(no_encontrado))
         .method_not_allowed_fallback(metodo_no_admitido)
         .layer(DefaultBodyLimit::max(MAX_CUERPO))
@@ -127,7 +149,7 @@ async fn crear(
         Ok((
             StatusCode::CREATED,
             [(header::LOCATION, lugar)],
-            con_etag(&l),
+            con_etag(l.version, &l),
         )
             .into_response())
     })
@@ -145,7 +167,7 @@ async fn modificar(
         let (id, version) = (uuid(&id)?, if_match(&cabeceras)?);
         let d: ListaDatos = leer_json(cuerpo)?;
         let l = listas::modificar(&e.pool, &p.autor, id, version, d).await?;
-        Ok(con_etag(&l).into_response())
+        Ok(con_etag(l.version, &l).into_response())
     })
     .await
 }
@@ -225,6 +247,74 @@ async fn exportar(State(e): State<Estado>, Path(id): Path<String>, p: Pedido) ->
     .await
 }
 
+async fn crear_promocion(
+    State(e): State<Estado>,
+    p: Pedido,
+    cuerpo: Result<Bytes, BytesRejection>,
+) -> Response {
+    p.responder(async {
+        let d: PromocionDatos = leer_json(cuerpo)?;
+        let r = promociones::crear(&e.pool, &e.remotos, &p.autor, d, Reloj::Base).await?;
+        let lugar = format!("{PREFIJO}/promociones/{}", r.id);
+        Ok((
+            StatusCode::CREATED,
+            [(header::LOCATION, lugar)],
+            con_etag(r.version, &r),
+        )
+            .into_response())
+    })
+    .await
+}
+
+async fn modificar_promocion(
+    State(e): State<Estado>,
+    Path(id): Path<String>,
+    p: Pedido,
+    cabeceras: HeaderMap,
+    cuerpo: Result<Bytes, BytesRejection>,
+) -> Response {
+    p.responder(async {
+        let cual = (uuid(&id)?, if_match(&cabeceras)?);
+        let d: PromocionDatos = leer_json(cuerpo)?;
+        let r = promociones::modificar(&e.pool, &e.remotos, &p.autor, cual, d, Reloj::Base).await?;
+        Ok(con_etag(r.version, &r).into_response())
+    })
+    .await
+}
+
+async fn pausar(s: State<Estado>, id: Path<String>, p: Pedido) -> Response {
+    cambiar_pausa(s, id, p, true).await
+}
+
+async fn reanudar(s: State<Estado>, id: Path<String>, p: Pedido) -> Response {
+    cambiar_pausa(s, id, p, false).await
+}
+
+async fn cambiar_pausa(
+    State(e): State<Estado>,
+    Path(id): Path<String>,
+    p: Pedido,
+    pausada: bool,
+) -> Response {
+    p.responder(async {
+        promociones::pausar(&e.pool, &p.autor, uuid(&id)?, pausada, Reloj::Base).await?;
+        Ok(StatusCode::NO_CONTENT.into_response())
+    })
+    .await
+}
+
+async fn guardar_politica(
+    State(e): State<Estado>,
+    p: Pedido,
+    cuerpo: Result<Bytes, BytesRejection>,
+) -> Response {
+    p.responder(async {
+        let r = descuentos::guardar(&e.pool, &p.autor, leer_json(cuerpo)?).await?;
+        Ok(Json(r).into_response())
+    })
+    .await
+}
+
 async fn no_encontrado(req: Request) -> Response {
     Error::NoEncontrado.respuesta(req.uri().path())
 }
@@ -240,8 +330,8 @@ fn uuid(s: &str) -> Result<Uuid, Error> {
     Uuid::parse_str(s).map_err(|_| Error::NoEncontrado)
 }
 
-fn con_etag(l: &ListaPrecios) -> impl IntoResponse + use<> {
-    ([(header::ETAG, format!("\"{}\"", l.version))], cuerpo(l))
+fn con_etag<T: Serialize>(version: i32, v: &T) -> impl IntoResponse + use<T> {
+    ([(header::ETAG, format!("\"{version}\""))], cuerpo(v))
 }
 
 fn cuerpo(v: &impl Serialize) -> Json<Value> {

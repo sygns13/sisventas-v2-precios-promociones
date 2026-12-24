@@ -21,6 +21,7 @@ use uuid::Uuid;
 
 pub use csv::exportar;
 pub use items::{ItemDatos, ItemLista, ItemsDatos, guardar_items, quitar_item};
+pub(crate) use items::{decimal, texto};
 pub use resolucion::{Consulta, resolver};
 pub use snapshots::{ErrorSnapshots, solicitar_snapshots};
 
@@ -89,11 +90,15 @@ fn truncar() -> String {
     "TRUNCAR_2".into()
 }
 
-/// Fecha de negocio (ADR-012): Lima, UTC-5 sin horario de verano.
+/// Hora de Lima: UTC-5, sin horario de verano (ADR-012).
+pub(crate) fn lima() -> UtcOffset {
+    UtcOffset::from_hms(-5, 0, 0).unwrap_or(UtcOffset::UTC)
+}
+
+/// Fecha de negocio (ADR-012).
 #[must_use]
 pub fn hoy() -> Date {
-    let lima = UtcOffset::from_hms(-5, 0, 0).unwrap_or(UtcOffset::UTC);
-    OffsetDateTime::now_utc().to_offset(lima).date()
+    OffsetDateTime::now_utc().to_offset(lima()).date()
 }
 
 macro_rules! select_lista {
@@ -358,8 +363,7 @@ async fn con_precios(tx: &mut TxTenant, id: Uuid) -> Result<bool, Error> {
     .await?)
 }
 
-/// Reglas comunes al alta y a la modificación. Los establecimientos nuevos
-/// deben estar activos; los `previos` se conservan aunque ya no lo estén.
+/// Reglas comunes al alta y a la modificación.
 async fn validar(
     tx: &mut TxTenant,
     id: Uuid,
@@ -367,14 +371,7 @@ async fn validar(
     previos: &[Uuid],
     c: &mut Campos,
 ) -> Result<(), Error> {
-    d.nombre = d.nombre.trim().to_owned();
-    if d.nombre.is_empty() {
-        c.agregar("nombre", "Es obligatorio.");
-    } else if d.nombre.chars().count() > MAX_NOMBRE {
-        c.agregar("nombre", format!("Hasta {MAX_NOMBRE} caracteres."));
-    } else if d.nombre.contains(char::is_control) {
-        c.agregar("nombre", "Tiene caracteres no permitidos.");
-    } else {
+    if validar_nombre(&mut d.nombre, c) {
         let repetido: bool = sqlx::query_scalar(
             "SELECT EXISTS (SELECT 1 FROM listas_precios WHERE lower(nombre) = lower($1) AND id <> $2)",
         )
@@ -395,14 +392,39 @@ async fn validar(
     if d.vigente_hasta.is_some_and(|h| h < d.vigente_desde) {
         c.agregar("vigenteHasta", "Es anterior a vigenteDesde.");
     }
-    let total = d.establecimiento_ids.len();
-    d.establecimiento_ids.sort_unstable();
-    d.establecimiento_ids.dedup();
-    if d.establecimiento_ids.len() < total {
+    validar_establecimientos(tx, &mut d.establecimiento_ids, previos, c).await
+}
+
+/// Quita los espacios de los extremos y revisa el nombre. Devuelve si es válido.
+pub(crate) fn validar_nombre(nombre: &mut String, c: &mut Campos) -> bool {
+    *nombre = nombre.trim().to_owned();
+    if nombre.is_empty() {
+        c.agregar("nombre", "Es obligatorio.");
+    } else if nombre.chars().count() > MAX_NOMBRE {
+        c.agregar("nombre", format!("Hasta {MAX_NOMBRE} caracteres."));
+    } else if nombre.contains(char::is_control) {
+        c.agregar("nombre", "Tiene caracteres no permitidos.");
+    } else {
+        return true;
+    }
+    false
+}
+
+/// Ordena los establecimientos y revisa que los nuevos existan y estén activos.
+/// Los `previos` se conservan aunque ya no lo estén (R461).
+pub(crate) async fn validar_establecimientos(
+    tx: &mut TxTenant,
+    ids: &mut Vec<Uuid>,
+    previos: &[Uuid],
+    c: &mut Campos,
+) -> Result<(), Error> {
+    let total = ids.len();
+    ids.sort_unstable();
+    ids.dedup();
+    if ids.len() < total {
         c.agregar("establecimientoIds", "Hay establecimientos repetidos.");
     }
-    let nuevos: Vec<Uuid> = d
-        .establecimiento_ids
+    let nuevos: Vec<Uuid> = ids
         .iter()
         .filter(|e| !previos.contains(e))
         .copied()
