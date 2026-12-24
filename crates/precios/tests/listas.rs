@@ -1065,10 +1065,9 @@ async fn snapshot_por_paginas() {
     // Empresa sin listas: una página vacía.
     assert_eq!(solicitar_snapshots(&a.pool, &[TENANT_B]).await.unwrap(), 1);
     let e = eventos(&a.pool, TENANT_B).await;
-    assert_eq!(
-        (&e[0].1["listas"], &e[0].1["items"]),
-        (&json!([]), &json!([]))
-    );
+    for campo in ["listas", "items", "promociones"] {
+        assert_eq!(e[0].1[campo], json!([]), "{campo}");
+    }
 
     let general = a
         .lista(TENANT_A, datos("General", json!({"incluyeImpuesto": true})))

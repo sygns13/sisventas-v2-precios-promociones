@@ -6,10 +6,14 @@ syntax = "proto3";
 //
 // Decimales como string (ADR-013), fechas ISO en America/Lima (ADR-012).
 //
-// Errores: INVALID_ARGUMENT (decimal mal formado, cantidad ≤ 0),
-// FAILED_PRECONDITION (documento rechazado: DetalleRechazo en los detalles del
-// status, con un código por línea) y NOT_FOUND (producto desconocido, también
-// tras consultar a Catálogo).
+// Errores:
+// - INVALID_ARGUMENT: petición mal formada (UUID, fecha o decimal inválidos,
+//   cantidad ≤ 0, linea_id vacío o repetido, menos de 1 o más de 1000 líneas);
+// - FAILED_PRECONDITION: documento rechazado, con DetalleRechazo en los detalles
+//   del status;
+// - NOT_FOUND: algún producto no existe, tampoco en Catálogo; también lleva
+//   DetalleRechazo;
+// - UNAVAILABLE: falta un producto en la réplica y Catálogo no responde.
 package sv.precios.v1;
 
 // MotorPreciosService calcula importes, descuentos e impuestos. Una sola fórmula para
@@ -29,15 +33,21 @@ message CotizarRequest {
   string establecimiento_id = 2;
   // Fecha de emisión (AAAA-MM-DD).
   string fecha = 3;
-  // Vacío = la lista del establecimiento o la predeterminada (H-PRE-01).
+  // Vacío = la lista del establecimiento o la predeterminada (H-PRE-01). Si se
+  // indica, se usa solo esa (R457).
   string lista_id = 4;
+  // De 1 a 1000.
   repeated LineaEntrada lineas = 5;
-  // Rol del usuario, para el tope del descuento manual (PRE-R6).
-  string rol_usuario = 6;
+  // Usar roles_usuario. Si llega, cuenta como un rol más.
+  string rol_usuario = 6 [deprecated = true];
+  // Roles del usuario en la empresa, para el tope del descuento manual: rige el
+  // más permisivo de los que emiten ventas (PRE-R6, R469, R474). Sin ninguno, el
+  // tope es 0.
+  repeated string roles_usuario = 7;
 }
 
 message LineaEntrada {
-  // Identificador de la línea en el documento de origen.
+  // Identificador de la línea en el documento de origen; único en la petición.
   string linea_id = 1;
   string producto_id = 2;
   string producto_unidad_id = 3;
@@ -46,6 +56,9 @@ message LineaEntrada {
   // Ausente = sin descuento manual.
   DescuentoManual descuento = 5;
   // Vacío = precio de lista. Ventas ya validó ventas:precio-manual (H-PRE-04).
+  // Va en la base de la lista que da el precio. Si la unidad no tiene precio, en
+  // la de la lista pedida, la del establecimiento o la predeterminada, en ese
+  // orden; sin ninguna vigente, SIN_PRECIO (R480).
   string precio_manual = 6;
 }
 
@@ -63,6 +76,7 @@ message CotizarResponse {
   // En el orden de la petición.
   repeated LineaCalculada lineas = 1;
   Totales totales = 2;
+  // Reservado: hoy siempre vacío.
   repeated Advertencia advertencias = 3;
 }
 
@@ -122,7 +136,8 @@ message Advertencia {
   string mensaje = 3;
 }
 
-// CalcularImpuestosRequest: líneas de una compra (08; P-REG-17).
+// CalcularImpuestosRequest: líneas de una compra (08; P-REG-17). Acepta productos
+// y unidades inactivos: la migración recalcula compras antiguas (R479).
 message CalcularImpuestosRequest {
   // UUIDv7 del tenant.
   string tenant_id = 1;
@@ -130,10 +145,12 @@ message CalcularImpuestosRequest {
   string fecha = 2;
   // Los costos incluyen ISC e IGV (nunca ICBPER).
   bool incluye_impuesto = 3;
+  // De 1 a 1000.
   repeated LineaCosto lineas = 4;
 }
 
 message LineaCosto {
+  // Único en la petición.
   string linea_id = 1;
   string producto_id = 2;
   string producto_unidad_id = 3;
@@ -151,14 +168,16 @@ message CalcularImpuestosResponse {
   Totales totales = 2;
 }
 
-// DetalleRechazo va en los detalles de un status FAILED_PRECONDITION.
+// DetalleRechazo va en los detalles de un status FAILED_PRECONDITION o NOT_FOUND.
+// Un error por cada línea que falla, en el orden de la petición.
 message DetalleRechazo {
   repeated ErrorLinea errores = 1;
 }
 
 message ErrorLinea {
   string linea_id = 1;
-  // SIN_PRECIO, DESCUENTO_SUPERA_TOPE… (06 design §4.1).
+  // Del motor (SIN_PRECIO, DESCUENTO_SUPERA_TOPE…) o del servicio:
+  // PRODUCTO_DESCONOCIDO, PRODUCTO_INACTIVO, UNIDAD_INVALIDA (06 design §4.1).
   string codigo = 2;
 }
 

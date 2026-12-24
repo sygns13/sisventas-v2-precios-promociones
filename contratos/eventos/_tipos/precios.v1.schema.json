@@ -344,7 +344,7 @@
     },
     "PaginaSnapshot": {
       "type": "object",
-      "description": "Página de la instantánea de precios de un tenant. Las listas van antes que sus ítems. Sin listas es una sola página sin elementos.",
+      "description": "Página de la instantánea de precios de un tenant. Las listas van antes que sus ítems. Sin listas ni promociones es una sola página sin elementos.",
       "required": [
         "snapshotId",
         "pagina",
@@ -378,6 +378,13 @@
             "$ref": "#/$defs/Precio"
           },
           "description": "Incluye los quitados, con valor null. El productor corta antes si el evento se acerca al límite de mensaje de NATS (1 MB)."
+        },
+        "promociones": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Promocion"
+          },
+          "description": "Todas las de la empresa, también las programadas, pausadas y vencidas, con su estado al tomar la instantánea (R478). Ausente en las instantáneas anteriores a 06 T7: no significa que no haya promociones."
         }
       }
     }

@@ -9,11 +9,17 @@ use axum::{
     Router,
     body::{Body, to_bytes},
 };
-use comun::{bd, evento, filas, hasta};
+use comun::{
+    app::{CAJA, PAPEL},
+    bd, evento, filas,
+    grpc::{Cliente, linea, porcentaje, rechazo, venta},
+    hasta,
+};
 use http::{Request, StatusCode, header};
 use precios::{
     config::Config,
-    graphql,
+    descuentos, graphql,
+    listas::{self, Autor},
     proto::{
         catalogo::{
             self,
@@ -29,6 +35,7 @@ use precios::{
         },
     },
     remotos::Encolados,
+    replicas::Catalogo,
     servicio::{Servicio, rutas},
 };
 use serde_json::{Value, json};
@@ -239,7 +246,9 @@ async fn servicio_completo() {
     })
     .await;
 
-    seguridad_grpc(&idp, &format!("http://{grpc}")).await;
+    let grpc = format!("http://{grpc}");
+    seguridad_grpc(&idp, &grpc).await;
+    cambios_en_la_cache(&pool, &idp, &grpc).await;
 
     parar.cancel();
     let r = tokio::time::timeout(Duration::from_secs(15), tarea)
@@ -247,6 +256,36 @@ async fn servicio_completo() {
         .unwrap()
         .unwrap();
     assert!(r.is_ok(), "{r:?}");
+}
+
+/// `Cotizar` usa la caché que escucha los avisos: un tope nuevo se ve sin
+/// esperar a que venza (60 s).
+async fn cambios_en_la_cache(pool: &sqlx::PgPool, idp: &IdpFalso, url: &str) {
+    let e = evento("catalogo/ejemplos/CatalogoSnapshot", TENANT_A, |_| {});
+    comun::aplicar(pool, &Catalogo, &e).await;
+    let c = Cliente::nuevo(url, idp).await;
+    let mut l = linea("1", PAPEL, CAJA, "1");
+    l.descuento = porcentaje("15");
+    l.precio_manual = "100".into();
+    let general = json!({"nombre": "General", "vigenteDesde": "2026-01-01"});
+    let autor = Autor {
+        tenant: TenantId::try_from(TENANT_A).unwrap(),
+        sub: "ana".into(),
+    };
+    listas::crear(pool, &autor, serde_json::from_value(general).unwrap())
+        .await
+        .unwrap();
+    let v = venta(TENANT_A, vec![l]);
+    let e = c.cotizar(v.clone()).await.unwrap_err();
+    assert_eq!(rechazo(&e), [("1".into(), "DESCUENTO_SUPERA_TOPE".into())]);
+    let politica = json!({"topes": [{"rol": "vendedor", "topePorcentaje": "20"}]});
+    descuentos::guardar(pool, &autor, serde_json::from_value(politica).unwrap())
+        .await
+        .unwrap();
+    hasta("tope nuevo en la caché", || async {
+        c.cotizar(v.clone()).await.is_ok()
+    })
+    .await;
 }
 
 async fn seguridad_grpc(idp: &IdpFalso, url: &str) {
@@ -279,8 +318,8 @@ async fn seguridad_grpc(idp: &IdpFalso, url: &str) {
         let r = pedir(t, a.clone());
         async move {
             match r.await {
-                // Autorizado: Cotizar llega en T7.
-                Code::Unimplemented => Resultado::Aceptado,
+                // Autorizado: la petición está vacía.
+                Code::InvalidArgument => Resultado::Aceptado,
                 Code::Unauthenticated => Resultado::NoAutenticado,
                 Code::PermissionDenied => Resultado::Prohibido,
                 _ => Resultado::ErrorServidor,
@@ -305,7 +344,7 @@ async fn seguridad_grpc(idp: &IdpFalso, url: &str) {
     };
     let mut c = MotorPreciosServiceClient::new(canal.clone());
     for (azp, impuestos, snapshots) in [
-        ("svc-compras", Code::Unimplemented, Code::PermissionDenied),
+        ("svc-compras", Code::InvalidArgument, Code::PermissionDenied),
         ("svc-reportes", Code::PermissionDenied, Code::Ok),
         ("svc-migracion", Code::PermissionDenied, Code::Ok),
     ] {

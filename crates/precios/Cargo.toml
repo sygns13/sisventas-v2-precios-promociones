@@ -12,6 +12,7 @@ async-graphql.workspace = true
 axum.workspace = true
 jsonschema.workspace = true
 moka.workspace = true
+opentelemetry.workspace = true
 prost.workspace = true
 reqwest.workspace = true
 rust_decimal.workspace = true
@@ -39,6 +40,7 @@ futures-util.workspace = true
 http.workspace = true
 rust_decimal = { workspace = true, features = ["macros"] }
 time = { workspace = true, features = ["macros"] }
+tokio = { workspace = true, features = ["process"] }
 tower.workspace = true
 sv-plataforma = { workspace = true, features = ["testkit"] }
 

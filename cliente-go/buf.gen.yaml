@@ -1,0 +1,17 @@
+# Stubs Go del motor desde la copia versionada contratos/proto (task cliente-go:gen). Salida versionada en pb/.
+version: v2
+managed:
+  enabled: true
+  override:
+    - file_option: go_package_prefix
+      value: github.com/sygns13/sisventas-v2-precios-promociones/cliente-go/pb
+inputs:
+  - directory: ../contratos/proto
+    paths: [../contratos/proto/sv/precios]
+plugins:
+  - local: protoc-gen-go
+    out: pb
+    opt: paths=source_relative
+  - local: protoc-gen-go-grpc
+    out: pb
+    opt: paths=source_relative

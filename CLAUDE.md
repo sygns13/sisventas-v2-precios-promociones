@@ -14,10 +14,12 @@ Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS 
 - `task test` — todo. **Una sola prueba:** `task test -- -p sv-calculo --test fixtures casos_dorados`.
 - `task lint` — `rustfmt` y `clippy -D warnings`.
 - `task cobertura` — workspace ≥ 85 %, como la CI (PRE-NF5). `task auditoria` — RustSec.
+- `task test:go` — el cliente Go de `cliente-go/` contra el gRPC, con los casos dorados (`tests/cliente_go.rs` levanta el servicio). Requiere Go. Si cambia `precios.proto`: `task cliente-go:gen`.
+- `task rendimiento` — PRE-NF1: p95 de `Cotizar` por gRPC < 20 ms con 50 líneas y 5 promociones (4,1 ms el 2026-12-24); una de las dos empresas queda recién cargada, sin estadísticas. `task carga` — 1 000 cotizaciones/s con k6 contra el compose, con el servicio limitado a 1 vCPU (p95 3,9 ms); siembra una empresa sintética y la borra. Los dos, sin otra carga en la PC.
 - `task bench` — `criterion`: el motor con 50 líneas y 5 promociones (≈ 34 µs el 2026-12-23). Medirlo sin otra carga en la PC.
 - `task up` — construye y levanta el servicio en el compose (todo junto: `task up:precios` en `../plataforma`). `task replicas -- -tenant <uuid>...` — carga inicial de las réplicas. `task logs`.
 - `task contratos:sync` — copia, con manifiesto, lo que se usa de `../contratos` (`fixtures`, `eventos`, `esquemas`, `proto`, `graphql`, `catalogos/icbper`) a `contratos/` y el DDL común de `../libs-go/datos/migraciones` (solo el bloque `Up` de goose) a `crates/sv-plataforma/migraciones`; ejecutarla si cambian. Lo que se copia está en `COPIAS` (`crates/xtask`). `task contratos:verificar` — copias contra su manifiesto e iguales al origen (también corre en `task test`).
-- CI (`.github/workflows/ci.yml`): `rust.yml` y `secrets.yml` de plataforma (`@v1`).
+- CI (`.github/workflows/ci.yml`): `rust.yml` y `secrets.yml` de plataforma (`@v1`), y el job `grpc` de este repo: cliente Go y p95 (bloquean). `task carga` no corre en la CI (R483).
 
 ## Arquitectura
 
@@ -26,21 +28,27 @@ Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS 
 - `crates/precios` — el servicio: `axum` (`/health/*`, REST bajo `/api/precios`, `POST /graphql`), `tonic`, relay, dos consumidores, job de vigencias y avisos de la caché; `servicio.rs` arma todo y lo apaga en orden.
   - Comandos: sin argumentos sirve; `salud` (healthcheck); `replicas -tenant <uuid>...` (pide *snapshots* con la cuenta `svc-precios`, que no puede pedir los de todos).
   - `migrations/` (raíz, `sqlx`): toda tabla con `tenant_id` lleva `plataforma.habilitar_rls` y va en la lista `TABLAS` de `tests/esquema.rs`; las FK son compuestas con `tenant_id`. `montos_icbper` es nacional y de solo lectura: un monto nuevo se agrega al catálogo de `contratos` y en una migración nueva.
+    - Las consultas de la cotización buscan por id con `LATERAL … LIMIT 1` y ningún índice de `r_producto_unidades` empieza por `tenant_id` (`00006`): si no, con una empresa nueva, que las estadísticas no conocen, PostgreSQL recorre todas sus filas por cada línea (p95 de 77 ms). Una consulta nueva en ese camino sigue la misma regla.
   - `listas/`: H-PRE-01. Los cambios de cabecera de una empresa van uno tras otro (candado en `cambiar`): así se cumplen PRE-R1 y una sola lista activa por establecimiento y fecha (R456). Los ítems bloquean la lista en modo compartido.
-    - `resolver` (interno; lo usarán T7 y T8): una consulta por lote; orden en R455. El precio final lo da `PrecioLista::precio(factor)` de `sv-calculo`.
+    - `resolver`: una consulta por lote; orden en R455. `lista_sin_precio` da la base de un precio manual en una unidad sin precio (R480). El precio final lo da `PrecioLista::precio(factor)` de `sv-calculo`.
     - Quitar un ítem deja `valor = NULL` (R459): toda consulta de `items_lista` filtra `valor IS NOT NULL`, salvo el *snapshot*.
     - Un producto o unidad que falta en la réplica se pide a Catálogo (`Remotos::productos`, sin transacción abierta) y se guarda con la misma regla de versión.
   - `promociones/`: H-PRE-02. `publicada` es lo último que se anunció; el job (`vigencia.rs`, cada minuto, una instancia por empresa) y cada comando lo comparan con el estado, suben la versión y encolan el evento en la misma transacción.
     - El estado sale del `Reloj`: en producción, la hora de PostgreSQL (R476); en las pruebas, `Reloj::Fijo`. `vigente_hasta` es exclusive. La condición está en la función SQL `promocion_activa` y en `Estado::en`: cambiarlas juntas.
     - `regla.rs`: la forma la valida el JSON Schema de `contratos/esquemas/promociones` (incluido en el binario); las referencias, la réplica.
   - `descuentos.rs`: topes por rol (PRE-R6). Sin filas rigen los iniciales; guardar escribe los seis roles. `Topes::para` da el más permisivo de los roles que venden (R474).
-  - `condiciones.rs`: `CacheCondiciones::consultar` da el `Contexto` del motor (lo usarán T7 y T8). Una tabla nueva que entre en la caché necesita el *trigger* `avisar` (migración `00005`).
+  - `condiciones.rs`: `CacheCondiciones::consultar` da el `Contexto` del motor. Hay una sola por proceso: la que escucha los avisos es la que usa el gRPC. Una tabla nueva que entre en la caché necesita el *trigger* `avisar` (migración `00005`).
+  - `cotizacion.rs`: `Cotizador::cotizar` e `impuestos` (H-PRE-03): réplica → precios → condiciones → motor. T8 lo usará en el simulador. Los errores de datos (`CodigoServicio`) y los del motor van juntos, uno por línea. Un cálculo largo sale del *executor* (PRE-NF3).
+  - `grpc.rs`: valida la petición (`INVALID_ARGUMENT` con el campo), convierte y pone `DetalleRechazo` en los detalles del status. El plazo del cliente (`grpc-timeout`) corta la llamada y libera la conexión.
+  - `metricas.rs`: `precios.cotizar.*` y `precios.cache.aciertos` (design §7). Los enteros de un *span* van con signo: sin signo, OpenTelemetry los guarda como texto.
   - `http.rs`: cada ruta declara su permiso; las altas llevan `idempotencia`. `error.rs`: errores RFC 9457; los 422 dan `errors[campo]`.
   - `replicas/`: `precios-catalogo` y `precios-organizacion`. Cada fila guarda la versión de su entidad y solo la reemplaza una mayor, venga de evento o de *snapshot*. Un evento que no cumple el contrato va a la DLQ sin reintentos.
   - `politica.yaml`: permisos por rol y por cuenta de servicio. El gRPC solo acepta cuentas de servicio y exige `tenant_id`; en GraphQL cada consulta exige `precios:leer`.
   - `proto.rs`: lo genera `build.rs` desde `contratos/proto` con `protox` (sin `protoc`).
-  - Pendiente: `Cotizar` y `CalcularImpuestos` (T7; hoy `UNIMPLEMENTED`), el resto del subgrafo (T8).
-  - Pruebas: `listas` (H-PRE-01 por HTTP, dos empresas, concurrencia, eventos contra su esquema, *snapshot*; Catálogo falso en `comun/catalogo.rs`; servicio HTTP en `comun/app.rs`), `promociones` (H-PRE-02 y H-PRE-04: HTTP, reloj simulado, varios jobs a la vez, caché, importes del diseño), `replicas` (desorden, repetidos, *snapshot* viejo, JetStream), `esquema` (RLS, privilegios, ICBPER), `api` (servicio completo, seguridad, subgrafo contra el contrato). `Bd` apaga PostgreSQL al soltarse: guardarla en una variable.
+  - Pendiente: el resto del subgrafo y el simulador (T8).
+  - Pruebas: `listas` (H-PRE-01 por HTTP, dos empresas, concurrencia, eventos contra su esquema, *snapshot*; Catálogo falso en `comun/catalogo.rs`; servicio HTTP en `comun/app.rs`), `cotizar` (H-PRE-03 por gRPC: casos dorados con una empresa por caso en `comun/casos.rs`, errores por línea, Catálogo caído, plazo del cliente), `promociones` (H-PRE-02 y H-PRE-04: HTTP, reloj simulado, varios jobs a la vez, caché, importes del diseño), `replicas` (desorden, repetidos, *snapshot* viejo, JetStream), `esquema` (RLS, privilegios, ICBPER), `api` (servicio completo, seguridad, subgrafo contra el contrato). `Bd` apaga PostgreSQL al soltarse: guardarla en una variable.
+- `cliente-go/` — módulo Go solo de pruebas; `pb/` es generado y versionado. Los casos que gRPC no puede reproducir están en `EXCLUIDAS` (`comun/casos.rs`), con su motivo.
+- `carga/` — datos sintéticos (los comparten `rendimiento` y `carga`) y el guion de k6. El servicio crea sus hilos según las CPU que ve **al arrancar**: el límite de CPU va en el contenedor desde el inicio; ponerlo después con `docker update`, sin reiniciar, dejó el servicio en ≈ 840/s.
 - `Dockerfile` (distroless con glibc, sin root) y `compose.precios.yaml` (lo incluye `plataforma`; imágenes en `versions.env`). La versión de Rust va en `rust-toolchain.toml` y en `SV_IMG_RUST`: cambiarlas juntas.
 
 - `crates/sv-calculo` — motor puro, sin E/S (ADR-013; design §4). `calcular(&Contexto, &[Linea]) -> Result<Documento, Rechazo>`; `motor.rs` (precio → descuento → ISC → IGV → ICBPER → totales), `promociones.rs` (condición y alcance), `redondeo.rs` (HALF_UP y aritmética con control de desborde), `modelo.rs`.

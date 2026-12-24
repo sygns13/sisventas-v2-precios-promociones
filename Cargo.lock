@@ -2775,6 +2775,7 @@ dependencies = [
  "http",
  "jsonschema",
  "moka",
+ "opentelemetry",
  "prost",
  "protox",
  "reqwest",

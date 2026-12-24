@@ -22,5 +22,34 @@ jobs:
       servicio: precios-promociones
       cobertura-minima: 85
 
+  # En release y sin la instrumentación de cobertura (06-precios-promociones T7).
+  grpc:
+    name: cliente Go y p95 de Cotizar (PRE-NF1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: cliente-go/go.mod
+          cache-dependency-path: cliente-go/go.sum
+      - name: Rust (rust-toolchain.toml)
+        run: rustup toolchain install
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: grpc-${{ runner.os }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: grpc-${{ runner.os }}-
+      - name: gofmt y go vet
+        working-directory: cliente-go
+        run: test -z "$(gofmt -l .)" && go vet ./...
+      - name: Casos dorados desde Go
+        run: cargo test --release --locked -p precios --test cliente_go -- --ignored --nocapture
+      - name: p95 < 20 ms (50 líneas, 5 promociones)
+        run: cargo test --release --locked -p precios --test rendimiento -- --ignored --nocapture
+
   secretos:
     uses: sygns13/sisventas-v2-plataforma/.github/workflows/secrets.yml@v1
