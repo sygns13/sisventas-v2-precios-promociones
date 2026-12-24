@@ -13,6 +13,7 @@ pub const TIPO_CONTENIDO: &str = "application/problem+json";
 #[derive(Clone, Debug)]
 pub struct Problema {
     estado: StatusCode,
+    titulo: Option<&'static str>,
     detalle: String,
     instancia: Option<String>,
     extensiones: Map<String, Value>,
@@ -24,10 +25,18 @@ impl Problema {
     pub fn nuevo(estado: StatusCode, detalle: impl Into<String>) -> Self {
         Self {
             estado,
+            titulo: None,
             detalle: detalle.into(),
             instancia: None,
             extensiones: Map::new(),
         }
+    }
+
+    /// Título propio; sin él, el texto del estado HTTP.
+    #[must_use]
+    pub fn titulado(mut self, titulo: &'static str) -> Self {
+        self.titulo = Some(titulo);
+        self
     }
 
     /// Ruta de la petición (`instance`).
@@ -55,7 +64,10 @@ impl Problema {
 impl IntoResponse for Problema {
     fn into_response(self) -> Response {
         let mut doc = self.extensiones;
-        let titulo = self.estado.canonical_reason().unwrap_or("Error");
+        let titulo = self
+            .titulo
+            .or(self.estado.canonical_reason())
+            .unwrap_or("Error");
         doc.insert("type".into(), "about:blank".into());
         doc.insert("title".into(), titulo.into());
         doc.insert("status".into(), self.estado.as_u16().into());

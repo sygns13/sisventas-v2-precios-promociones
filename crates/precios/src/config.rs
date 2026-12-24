@@ -2,6 +2,7 @@
 
 use std::{
     net::{Ipv4Addr, SocketAddr},
+    sync::Arc,
     time::Duration,
 };
 
@@ -10,6 +11,8 @@ use sv_plataforma::{
     config::{Entorno, ErrorConfig},
     eventos::ConfigNats,
 };
+
+use crate::remotos::Remotos;
 
 /// Configuración para servir.
 pub struct Config {
@@ -33,6 +36,8 @@ pub struct Config {
     pub nats: ConfigNats,
     /// `SV_IDP_*`.
     pub idp: auth::Config,
+    /// `SV_CATALOGO_URL`, `SV_ORGANIZACION_URL` y la cuenta de servicio.
+    pub remotos: Arc<Remotos>,
 }
 
 impl Config {
@@ -54,6 +59,7 @@ impl Config {
             Entorno::con_busqueda("SV_IDP", buscar),
             crate::politica()?,
         )?;
+        let remotos = Arc::new(Remotos::con_busqueda(buscar)?);
         let mut e = Entorno::con_busqueda("SV", buscar);
         let c = Self {
             http: escucha(&mut e, "HTTP_ADDR", 8080),
@@ -66,6 +72,7 @@ impl Config {
             gracia: e.duracion("APAGADO_GRACIA", Duration::from_secs(10)),
             nats,
             idp,
+            remotos,
         };
         e.terminar()?;
         Ok(c)
@@ -97,8 +104,10 @@ impl std::str::FromStr for Escucha {
 ///
 /// # Errors
 /// Faltan variables o son inválidas.
-pub fn cuenta_de_servicio() -> Result<auth::ConfigServicio, ErrorConfig> {
-    auth::ConfigServicio::desde_entorno(Entorno::nuevo("SV_IDP"))
+pub fn cuenta_de_servicio(
+    buscar: impl Fn(&str) -> Option<String>,
+) -> Result<auth::ConfigServicio, ErrorConfig> {
+    auth::ConfigServicio::desde_entorno(Entorno::con_busqueda("SV_IDP", buscar))
 }
 
 #[cfg(test)]

@@ -102,21 +102,32 @@ fn linea(ctx: &Contexto<'_>, promociones: &[&Promocion], l: &Linea) -> Res<Linea
     })
 }
 
-/// Paso 1: precio manual, propio de la unidad o derivado por factor (L2).
-fn precio(l: &Linea) -> Res<Decimal> {
-    let PrecioLista {
-        valor, derivado, ..
-    } = &l.precio;
-    let precio = match (l.precio_manual.or(*valor), derivado) {
-        (Some(v), _) => v,
-        (None, Some(d)) => {
-            let v = por(d.valor_base, l.factor)?;
-            match d.redondeo {
-                RedondeoDerivado::Truncar2 => truncado(v),
-                RedondeoDerivado::HalfUp2 => monto(v),
+impl PrecioLista {
+    /// Precio de la unidad en la base de la lista: el propio o el derivado de
+    /// la unidad base por `factor` (L2).
+    ///
+    /// # Errors
+    /// [`CodigoError::SinPrecio`] o [`CodigoError::Desborde`].
+    pub fn precio(&self, factor: Decimal) -> Result<Decimal, CodigoError> {
+        match (self.valor, &self.derivado) {
+            (Some(v), _) => Ok(v),
+            (None, Some(d)) => {
+                let v = por(d.valor_base, factor)?;
+                Ok(match d.redondeo {
+                    RedondeoDerivado::Truncar2 => truncado(v),
+                    RedondeoDerivado::HalfUp2 => monto(v),
+                })
             }
+            (None, None) => Err(CodigoError::SinPrecio),
         }
-        (None, None) => return Err(CodigoError::SinPrecio),
+    }
+}
+
+/// Paso 1: el precio manual o el de la lista.
+fn precio(l: &Linea) -> Res<Decimal> {
+    let precio = match l.precio_manual {
+        Some(v) => v,
+        None => l.precio.precio(l.factor)?,
     };
     if precio < Decimal::ZERO {
         return Err(CodigoError::PrecioInvalido);

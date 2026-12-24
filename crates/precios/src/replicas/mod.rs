@@ -9,7 +9,7 @@ mod organizacion;
 
 use sv_plataforma::eventos::{Consumidor, ErrorManejador, SobreInvalido, subject_nats};
 
-pub use catalogo::Catalogo;
+pub use catalogo::{Catalogo, Producto, guardar_productos};
 pub use organizacion::Organizacion;
 
 /// Consumidor `precios-catalogo`.

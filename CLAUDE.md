@@ -23,14 +23,19 @@ Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS 
 
 *Workspace* de Cargo.
 
-- `crates/precios` — el servicio: `axum` (`/health/*`, `POST /graphql`), `tonic`, relay y dos consumidores; `servicio.rs` arma todo y lo apaga en orden.
+- `crates/precios` — el servicio: `axum` (`/health/*`, REST bajo `/api/precios`, `POST /graphql`), `tonic`, relay y dos consumidores; `servicio.rs` arma todo y lo apaga en orden.
   - Comandos: sin argumentos sirve; `salud` (healthcheck); `replicas -tenant <uuid>...` (pide *snapshots* con la cuenta `svc-precios`, que no puede pedir los de todos).
   - `migrations/` (raíz, `sqlx`): toda tabla con `tenant_id` lleva `plataforma.habilitar_rls` y va en la lista `TABLAS` de `tests/esquema.rs`; las FK son compuestas con `tenant_id`. `montos_icbper` es nacional y de solo lectura: un monto nuevo se agrega al catálogo de `contratos` y en una migración nueva.
+  - `listas/`: H-PRE-01. Los cambios de cabecera de una empresa van uno tras otro (candado en `cambiar`): así se cumplen PRE-R1 y una sola lista activa por establecimiento y fecha (R456). Los ítems bloquean la lista en modo compartido.
+    - `resolver` (interno; lo usarán T7 y T8): una consulta por lote; orden en R455. El precio final lo da `PrecioLista::precio(factor)` de `sv-calculo`.
+    - Quitar un ítem deja `valor = NULL` (R459): toda consulta de `items_lista` filtra `valor IS NOT NULL`, salvo el *snapshot*.
+    - Un producto o unidad que falta en la réplica se pide a Catálogo (`Remotos::productos`, sin transacción abierta) y se guarda con la misma regla de versión.
+  - `http.rs`: cada ruta declara su permiso; las altas llevan `idempotencia`. `error.rs`: errores RFC 9457; los 422 dan `errors[campo]`.
   - `replicas/`: `precios-catalogo` y `precios-organizacion`. Cada fila guarda la versión de su entidad y solo la reemplaza una mayor, venga de evento o de *snapshot*. Un evento que no cumple el contrato va a la DLQ sin reintentos.
   - `politica.yaml`: permisos por rol y por cuenta de servicio. El gRPC solo acepta cuentas de servicio y exige `tenant_id`; en GraphQL cada consulta exige `precios:leer`.
   - `proto.rs`: lo genera `build.rs` desde `contratos/proto` con `protox` (sin `protoc`).
-  - Pendiente: REST y `SolicitarSnapshots` (T5), `Cotizar` y `CalcularImpuestos` (T7; hoy `UNIMPLEMENTED`), el resto del subgrafo (T8).
-  - Pruebas: `replicas` (desorden, repetidos, *snapshot* viejo, JetStream), `esquema` (RLS, privilegios, ICBPER), `api` (servicio completo, seguridad, subgrafo contra el contrato). `Bd` apaga PostgreSQL al soltarse: guardarla en una variable.
+  - Pendiente: REST de promociones y política (T6), `Cotizar` y `CalcularImpuestos` (T7; hoy `UNIMPLEMENTED`), el resto del subgrafo (T8).
+  - Pruebas: `listas` (H-PRE-01 por HTTP, dos empresas, concurrencia, eventos contra su esquema, *snapshot*; Catálogo falso en `comun/catalogo.rs`), `replicas` (desorden, repetidos, *snapshot* viejo, JetStream), `esquema` (RLS, privilegios, ICBPER), `api` (servicio completo, seguridad, subgrafo contra el contrato). `Bd` apaga PostgreSQL al soltarse: guardarla en una variable.
 - `Dockerfile` (distroless con glibc, sin root) y `compose.precios.yaml` (lo incluye `plataforma`; imágenes en `versions.env`). La versión de Rust va en `rust-toolchain.toml` y en `SV_IMG_RUST`: cambiarlas juntas.
 
 - `crates/sv-calculo` — motor puro, sin E/S (ADR-013; design §4). `calcular(&Contexto, &[Linea]) -> Result<Documento, Rechazo>`; `motor.rs` (precio → descuento → ISC → IGV → ICBPER → totales), `promociones.rs` (condición y alcance), `redondeo.rs` (HALF_UP y aritmética con control de desborde), `modelo.rs`.
@@ -41,9 +46,10 @@ Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS 
   - **Cambiar un importe esperado es cambiar una regla de negocio:** primero la decisión en `preguntas.md`, luego el caso en `contratos`, `task contratos:sync` y al final el motor.
 - `crates/sv-plataforma` — `libs-go` en Rust: mismo DDL, sobre, *claims*, motivos y nombres de métricas (`sv.*`). Un cambio de comportamiento se hace en los dos.
   - `config`: `Entorno` por prefijo `SV_*`; `terminar` informa todos los errores juntos. `obs::iniciar` va **primero**: las métricas se atan al proveedor global en su primer uso.
-  - `datos`: `abrir`, `migrar` (DDL común y luego el del servicio, con rol owner y *advisory lock*) y `TxTenant` (`SET LOCAL app.tenant_id`; sin `confirmar` se revierte). Todo acceso a tablas con RLS va por `TxTenant`. `sqlx` valida el *checksum*: una migración aplicada no se edita.
+  - `datos`: `abrir`, `migrar` (DDL común y luego el del servicio, con rol owner y *advisory lock*) y `TxTenant` (`SET LOCAL app.tenant_id`; sin `confirmar` se revierte). Todo acceso a tablas con RLS va por `TxTenant`; `iniciar_instantanea` para leer por páginas. `sqlx` valida el *checksum*: una migración aplicada no se edita.
   - `eventos`: `encolar(&mut TxTenant, …)`, `correr_relay` (rol `<svc>_relay`, pool ≥ 3), `consumir` (inbox, reintentos, DLQ `sv.dlq.<ctx>.>`).
   - `auth`: `Verificador` (JWKS), `autenticar`/`exigir` (axum), `CapaGrpc` (tonic), `tenant_de_servicio` (tenant explícito, solo servicios), `FuenteToken` (token saliente `client_credentials`, en caché). ES512 no se admite.
+  - `idem`: `Idempotency-Key`, como `libs-go/idem`. El comando corre en su propia tarea: termina aunque el cliente se desconecte (R464).
   - `salud`: `/health/live` y `/health/ready`. `peticion::CapaTraza`: *span* por petición HTTP o gRPC; va por fuera de la autenticación.
   - `testkit` (*feature*, solo `dev-dependencies`): PostgreSQL y NATS, `IdpFalso` y `Bateria` (batería de seguridad; obligatoria en cada endpoint protegido).
   - Pruebas: `vectores` (mismo resultado que Go, `contratos/fixtures/auth`), `auth`, `datos`, `eventos`, `caos` (NATS detenido y métricas).

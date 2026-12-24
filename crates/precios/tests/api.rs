@@ -3,7 +3,7 @@
 
 mod comun;
 
-use std::{collections::BTreeSet, time::Duration};
+use std::{collections::BTreeSet, sync::Arc, time::Duration};
 
 use axum::{
     Router,
@@ -28,13 +28,12 @@ use precios::{
             motor_precios_service_client::MotorPreciosServiceClient,
         },
     },
-    remotos::{Encolados, Remotos},
+    remotos::Encolados,
     servicio::{Servicio, rutas},
 };
 use serde_json::{Value, json};
 use sv_plataforma::{
-    auth::{ConfigServicio, Verificador},
-    config::Entorno,
+    auth::Verificador,
     datos::TxTenant,
     eventos::subject_nats,
     tenant::TenantId,
@@ -47,6 +46,7 @@ use tonic::{
     transport::{Channel, Server, server::TcpIncoming},
 };
 use tower::ServiceExt as _;
+use uuid::Uuid;
 
 const CONSULTA: &str = "{ politicaDescuento { rol topePorcentaje } }";
 
@@ -66,7 +66,8 @@ async fn app(bd: &Bd, idp: &IdpFalso) -> Router {
     let v = Verificador::nuevo(idp.config(precios::politica().unwrap()))
         .await
         .unwrap();
-    rutas(&bd.pool_app().await, v, Vec::new())
+    let remotos = Arc::new(comun::catalogo::remotos("http://127.0.0.1:1").await);
+    rutas(&bd.pool_app().await, v, remotos, Vec::new())
 }
 
 #[tokio::test]
@@ -184,6 +185,11 @@ fn entorno(bd: &Bd, idp: &IdpFalso, nats: &Nats) -> Config {
             "SV_IDP_ISSUER" => idp.issuer().to_owned(),
             "SV_IDP_JWKS_URL" => idp.jwks_url(),
             "SV_IDP_JWKS_REFRESCO_MIN" => "1ms".to_owned(),
+            // Sin uso en esta prueba: conectan en la primera llamada.
+            "SV_CATALOGO_URL" | "SV_ORGANIZACION_URL" | "SV_IDP_TOKEN_URL" => {
+                "http://127.0.0.1:1".to_owned()
+            }
+            "SV_IDP_CLIENT_ID" | "SV_IDP_CLIENT_SECRET" => "svc-precios".to_owned(),
             _ => return None,
         })
     })
@@ -296,7 +302,8 @@ async fn seguridad_grpc(idp: &IdpFalso, url: &str) {
     let mut c = MotorPreciosServiceClient::new(canal.clone());
     for (azp, impuestos, snapshots) in [
         ("svc-compras", Code::Unimplemented, Code::PermissionDenied),
-        ("svc-reportes", Code::PermissionDenied, Code::Unimplemented),
+        ("svc-reportes", Code::PermissionDenied, Code::Ok),
+        ("svc-migracion", Code::PermissionDenied, Code::Ok),
     ] {
         let mut p = Peticion::new(CalcularImpuestosRequest {
             tenant_id: a.clone(),
@@ -308,13 +315,46 @@ async fn seguridad_grpc(idp: &IdpFalso, url: &str) {
             impuestos,
             "{azp}"
         );
-        let mut p = Peticion::new(SolicitarSnapshotsRequest::default());
-        p.metadata_mut().insert("authorization", con(azp));
-        assert_eq!(
-            c.solicitar_snapshots(p).await.unwrap_err().code(),
-            snapshots,
-            "{azp}"
-        );
+        // Todas las empresas: solo svc-migracion.
+        let todas = match azp {
+            "svc-migracion" => Code::Ok,
+            _ => Code::PermissionDenied,
+        };
+        let desconocida = Uuid::now_v7().to_string();
+        for (ids, espera) in [
+            (vec![a.clone()], snapshots),
+            (vec![], todas),
+            (
+                vec!["x".into()],
+                if snapshots == Code::Ok {
+                    Code::InvalidArgument
+                } else {
+                    snapshots
+                },
+            ),
+            (
+                vec![a.clone(), desconocida],
+                if snapshots == Code::Ok {
+                    Code::NotFound
+                } else {
+                    snapshots
+                },
+            ),
+        ] {
+            let mut p = Peticion::new(SolicitarSnapshotsRequest {
+                tenant_ids: ids.clone(),
+            });
+            p.metadata_mut().insert("authorization", con(azp));
+            let r = c.solicitar_snapshots(p).await;
+            assert_eq!(
+                r.as_ref().map_or_else(Status::code, |_| Code::Ok),
+                espera,
+                "{azp} {ids:?}"
+            );
+            if let Ok(r) = r {
+                assert_eq!(r.into_inner().eventos_encolados, 1);
+            }
+        }
     }
 }
 
@@ -384,15 +424,6 @@ impl CatalogoService for Falso {
 
 #[tokio::test]
 async fn pide_los_snapshots_con_su_token() {
-    let token = Router::new().route(
-        "/token",
-        axum::routing::post(|| async {
-            axum::Json(json!({"access_token": "token-de-servicio", "expires_in": 600}))
-        }),
-    );
-    let oyente = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let url_token = format!("http://{}/token", oyente.local_addr().unwrap());
-    tokio::spawn(async move { axum::serve(oyente, token).await.unwrap() });
     let oyente = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("http://{}", oyente.local_addr().unwrap());
     tokio::spawn(
@@ -401,16 +432,7 @@ async fn pide_los_snapshots_con_su_token() {
             .add_service(OrganizacionServiceServer::new(Falso))
             .serve_with_incoming(TcpIncoming::from(oyente)),
     );
-    let cuenta = ConfigServicio::desde_entorno(Entorno::con_busqueda("SV_IDP", |v| {
-        Some(match v {
-            "SV_IDP_TOKEN_URL" => url_token.clone(),
-            "SV_IDP_CLIENT_ID" => "svc-precios".into(),
-            "SV_IDP_CLIENT_SECRET" => "x".into(),
-            _ => return None,
-        })
-    }))
-    .unwrap();
-    let r = Remotos::nuevos(&url, &url, Duration::from_secs(5), cuenta).unwrap();
+    let r = comun::catalogo::remotos(&url).await;
     let n = r.solicitar_snapshots(&[TENANT_A]).await.unwrap();
     assert_eq!(
         n,

@@ -1,6 +1,6 @@
 //! Arranque y apagado: migraciones, HTTP, gRPC, relay del outbox y consumidores.
 
-use std::{net::SocketAddr, time::Duration};
+use std::{net::SocketAddr, sync::Arc, time::Duration};
 
 use axum::{Router, middleware::from_fn_with_state, routing::post};
 use sqlx::PgPool;
@@ -21,7 +21,9 @@ use crate::{
     config::Config,
     graphql,
     grpc::Motor,
+    http,
     proto::precios::motor_precios_service_server::MotorPreciosServiceServer,
+    remotos::Remotos,
     replicas::{self, Catalogo, Organizacion},
 };
 
@@ -41,6 +43,7 @@ pub struct Servicio {
     nats_relay: ConexionNats,
     nats_consumidores: ConexionNats,
     verificador: Verificador,
+    remotos: Arc<Remotos>,
     gracia: Duration,
 }
 
@@ -68,6 +71,7 @@ impl Servicio {
             http: TcpListener::bind(cfg.http).await?,
             grpc: TcpListener::bind(cfg.grpc).await?,
             verificador,
+            remotos: cfg.remotos,
             gracia: cfg.gracia,
         })
     }
@@ -91,6 +95,7 @@ impl Servicio {
         let rutas = rutas(
             &self.app,
             self.verificador.clone(),
+            Arc::clone(&self.remotos),
             vec![
                 datos::chequeo(&self.app),
                 eventos::chequeo(&self.nats_relay),
@@ -109,12 +114,13 @@ impl Servicio {
         });
         partes.spawn({
             let fin = cancelar.clone().cancelled_owned();
+            let motor = Motor::nuevo(self.app.clone());
             async move {
                 Server::builder()
                     .timeout(LIMITE_GRPC)
                     .layer(CapaTraza::nueva("grpc"))
                     .layer(CapaGrpc::nueva(self.verificador))
-                    .add_service(MotorPreciosServiceServer::new(Motor))
+                    .add_service(MotorPreciosServiceServer::new(motor))
                     .serve_with_incoming_shutdown(TcpIncoming::from(self.grpc), fin)
                     .await?;
                 Ok(())
@@ -184,12 +190,18 @@ impl Servicio {
     }
 }
 
-/// Rutas HTTP: salud (sin token) y el subgrafo. El REST llega en T5.
-pub fn rutas(app: &PgPool, v: Verificador, chequeos: Vec<salud::Chequeo>) -> Router {
+/// Rutas HTTP: salud (sin token), REST y el subgrafo.
+pub fn rutas(
+    app: &PgPool,
+    v: Verificador,
+    remotos: Arc<Remotos>,
+    chequeos: Vec<salud::Chequeo>,
+) -> Router {
     Router::new()
         .route("/graphql", post(graphql::atender))
-        .route_layer(from_fn_with_state(v, auth::autenticar))
         .with_state(graphql::esquema(app.clone()))
+        .merge(http::rutas(app.clone(), remotos))
+        .route_layer(from_fn_with_state(v, auth::autenticar))
         .merge(salud::rutas(chequeos, LIMITE_SALUD))
         .layer(CapaTraza::nueva("http"))
 }

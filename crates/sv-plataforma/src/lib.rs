@@ -8,6 +8,7 @@
 //! - [`auth`]: verificación del JWT, [`auth::Principal`] y permisos (ADR-019).
 //! - [`datos`]: pool, transacciones por tenant con RLS y migraciones (ADR-005).
 //! - [`eventos`]: outbox, relay y consumidor idempotente (ADR-015).
+//! - [`idem`]: `Idempotency-Key` en los comandos REST.
 //! - [`peticion`]: *span* de cada petición HTTP o gRPC, con la traza del llamador.
 //! - [`salud`]: `/health/live` y `/health/ready`.
 //! - `testkit` (*feature* `testkit`): apoyo de pruebas.
@@ -16,6 +17,7 @@ pub mod auth;
 pub mod config;
 pub mod datos;
 pub mod eventos;
+pub mod idem;
 pub mod obs;
 pub mod peticion;
 pub mod problema;

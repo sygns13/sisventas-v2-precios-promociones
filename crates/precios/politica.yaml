@@ -12,3 +12,4 @@ servicios:
   svc-ventas: [precios:cotizar]
   svc-compras: [precios:calcular-impuestos]
   svc-reportes: [precios:snapshots]
+  svc-migracion: [precios:snapshots, precios:snapshots-todos]

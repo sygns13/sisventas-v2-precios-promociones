@@ -94,7 +94,25 @@ impl TxTenant {
     /// # Errors
     /// Los de la base de datos.
     pub async fn iniciar(pool: &PgPool, tenant: TenantId) -> Result<Self, sqlx::Error> {
-        let mut tx = pool.begin().await?;
+        Self::fijar(pool.begin().await?, tenant).await
+    }
+
+    /// Como [`Self::iniciar`], pero todas las lecturas ven el mismo estado
+    /// (REPEATABLE READ): para recorrer datos por páginas.
+    ///
+    /// # Errors
+    /// Los de la base de datos.
+    pub async fn iniciar_instantanea(pool: &PgPool, tenant: TenantId) -> Result<Self, sqlx::Error> {
+        let tx = pool
+            .begin_with("BEGIN ISOLATION LEVEL REPEATABLE READ")
+            .await?;
+        Self::fijar(tx, tenant).await
+    }
+
+    async fn fijar(
+        mut tx: Transaction<'static, Postgres>,
+        tenant: TenantId,
+    ) -> Result<Self, sqlx::Error> {
         // SET LOCAL no acepta parámetros; set_config(..., true) es equivalente.
         sqlx::query("SELECT set_config('app.tenant_id', $1, true)")
             .bind(tenant.to_string())

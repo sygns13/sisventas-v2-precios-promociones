@@ -6,7 +6,9 @@ use sv_plataforma::{
     ErrorCaja,
     auth::{ConfigServicio, FuenteToken},
     config::Entorno,
+    tenant::TenantId,
 };
+use tokio::time::timeout;
 use tonic::transport::{Channel, Endpoint};
 use uuid::Uuid;
 
@@ -16,7 +18,13 @@ use crate::{
         catalogo::{self, catalogo_service_client::CatalogoServiceClient},
         organizacion::{self, organizacion_service_client::OrganizacionServiceClient},
     },
+    replicas::Producto,
 };
+
+/// Productos por llamada a `ObtenerProductos` (contrato de Catálogo).
+const MAX_PRODUCTOS: usize = 500;
+/// Límite de [`Remotos::productos`]: hay un usuario esperando.
+const LIMITE_PRODUCTOS: Duration = Duration::from_secs(5);
 
 /// Clientes de los servicios que alimentan las réplicas.
 pub struct Remotos {
@@ -51,12 +59,25 @@ impl Remotos {
     /// # Errors
     /// Faltan variables o son inválidas.
     pub fn desde_entorno() -> Result<Self, ErrorCaja> {
-        let mut e = Entorno::nuevo("SV");
+        Self::con_busqueda(|v| std::env::var(v).ok())
+    }
+
+    /// Como [`Self::desde_entorno`], con una función de búsqueda.
+    ///
+    /// # Errors
+    /// Faltan variables o son inválidas.
+    pub fn con_busqueda(buscar: impl Fn(&str) -> Option<String> + Copy) -> Result<Self, ErrorCaja> {
+        let mut e = Entorno::con_busqueda("SV", buscar);
         let catalogo = e.requerida("CATALOGO_URL");
         let organizacion = e.requerida("ORGANIZACION_URL");
         let limite = e.duracion("GRPC_LIMITE", Duration::from_secs(30));
         e.terminar()?;
-        Self::nuevos(&catalogo, &organizacion, limite, cuenta_de_servicio()?)
+        Self::nuevos(
+            &catalogo,
+            &organizacion,
+            limite,
+            cuenta_de_servicio(buscar)?,
+        )
     }
 
     /// Clientes con sus URL (`http://servicio:9090`). Conectan en la primera
@@ -81,6 +102,42 @@ impl Remotos {
             organizacion: canal(organizacion)?,
             token: FuenteToken::nueva(cuenta)?,
         })
+    }
+
+    /// Productos de la empresa en Catálogo, activos o no; los que no existen se
+    /// omiten (H-PRE-01).
+    ///
+    /// # Errors
+    /// Sin token, o Catálogo no responde a tiempo o rechaza el pedido.
+    pub async fn productos(
+        &self,
+        tenant: TenantId,
+        ids: &[Uuid],
+    ) -> Result<Vec<Producto>, ErrorCaja> {
+        let pedir = async {
+            let mut productos = Vec::with_capacity(ids.len());
+            for lote in ids.chunks(MAX_PRODUCTOS) {
+                let p = self
+                    .token
+                    .peticion(catalogo::ObtenerProductosRequest {
+                        tenant_id: tenant.to_string(),
+                        ids: lote.iter().map(Uuid::to_string).collect(),
+                    })
+                    .await?;
+                let r = CatalogoServiceClient::new(self.catalogo.clone())
+                    // Un producto ocupa ~1 KB; con muchas unidades, más.
+                    .max_decoding_message_size(16 << 20)
+                    .obtener_productos(p)
+                    .await?;
+                for p in r.into_inner().productos {
+                    productos.push(Producto::try_from(p)?);
+                }
+            }
+            Ok(productos)
+        };
+        timeout(LIMITE_PRODUCTOS, pedir)
+            .await
+            .map_err(|_| "ObtenerProductos no respondió a tiempo")?
     }
 
     /// Pide los snapshots de esas empresas. Llegan por eventos; repetirlo no
