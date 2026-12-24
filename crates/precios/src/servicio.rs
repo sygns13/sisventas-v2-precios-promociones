@@ -216,12 +216,15 @@ pub async fn servir_grpc(
     motor: Motor,
     fin: impl Future<Output = ()>,
 ) -> Result<(), tonic::transport::Error> {
+    // Con un oyente propio, tonic ignora su `tcp_nodelay`: sin esto, en Linux cada
+    // respuesta espera unos 40 ms al ACK diferido del cliente.
+    let conexiones = TcpIncoming::from(oyente).with_nodelay(Some(true));
     Server::builder()
         .timeout(LIMITE_GRPC)
         .layer(CapaTraza::nueva("grpc"))
         .layer(CapaGrpc::nueva(v))
         .add_service(MotorPreciosServiceServer::new(motor))
-        .serve_with_incoming_shutdown(TcpIncoming::from(oyente), fin)
+        .serve_with_incoming_shutdown(conexiones, fin)
         .await
 }
 
