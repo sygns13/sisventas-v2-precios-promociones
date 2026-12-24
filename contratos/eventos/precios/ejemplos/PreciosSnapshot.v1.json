@@ -1,0 +1,44 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d6e05",
+  "source": "/sisventas/precios",
+  "type": "pe.sisventas.precios.PreciosSnapshot.v1",
+  "subject": "01938f00-0000-7000-8000-000000120001",
+  "time": "2026-12-23T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-000000000605",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 1,
+  "data": {
+    "snapshotId": "01938f00-0000-7000-8000-000000120001",
+    "pagina": 1,
+    "totalPaginas": 1,
+    "listas": [
+      {
+        "id": "01938f00-0000-7000-8000-000000100001",
+        "nombre": "General",
+        "moneda": "PEN",
+        "incluyeImpuesto": true,
+        "predeterminada": true,
+        "derivarPorFactor": true,
+        "redondeoDerivado": "TRUNCAR_2",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "establecimientoIds": [],
+        "activo": true,
+        "version": 1
+      }
+    ],
+    "items": [
+      {
+        "listaId": "01938f00-0000-7000-8000-000000100001",
+        "productoId": "01938f00-0000-7000-8000-0000000d0001",
+        "productoUnidadId": "01938f00-0000-7000-8000-0000000d0102",
+        "valor": "118.50",
+        "incluyeImpuesto": true,
+        "version": 2
+      }
+    ]
+  }
+}

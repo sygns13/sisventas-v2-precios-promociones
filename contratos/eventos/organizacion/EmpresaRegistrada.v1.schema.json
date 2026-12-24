@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EmpresaRegistrada v1",
+  "description": "orgctl empresa crear (H-ORG-02). Empresa + series iniciales que Ventas crea al consumir (ADR-009 punto 8). Subject NATS: sv.organizacion.empresa_registrada.v1. Productor: organizacion. Sobre subject = id del empresa (= tenant); aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.EmpresaRegistrada.v1"
+    },
+    "data": {
+      "allOf": [
+        {
+          "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/Empresa"
+        },
+        {
+          "type": "object",
+          "required": [
+            "seriesIniciales"
+          ],
+          "properties": {
+            "seriesIniciales": {
+              "type": "array",
+              "items": {
+                "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/SerieInicial"
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

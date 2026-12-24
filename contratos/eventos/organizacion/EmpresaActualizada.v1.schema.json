@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EmpresaActualizada v1",
+  "description": "Cambio de datos de la empresa (H-ORG-01). Estado completo. Subject NATS: sv.organizacion.empresa_actualizada.v1. Productor: organizacion. Sobre subject = id del empresa (= tenant); aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.EmpresaActualizada.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/Empresa"
+    }
+  }
+}

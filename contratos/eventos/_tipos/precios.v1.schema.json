@@ -1,0 +1,384 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tipos comunes de los eventos de Precios v1",
+  "description": "Agregados de Precios y promociones (06-precios-promociones design §2 y §5) que comparten los eventos de eventos/precios/. Estado completo, no deltas; cada entidad lleva su version.",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "decimal": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
+      "description": "Decimal ≥ 0 como string, hasta 6 decimales (ADR-013)."
+    },
+    "decimalPositivo": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
+      "not": {
+        "pattern": "^0(\\.0+)?$"
+      },
+      "description": "Decimal > 0 como string, hasta 6 decimales (ADR-013)."
+    },
+    "fecha": {
+      "type": "string",
+      "format": "date",
+      "description": "Fecha de negocio (America/Lima, ADR-012)."
+    },
+    "Precio": {
+      "type": "object",
+      "description": "Ítem de una lista: precio propio de una unidad de venta (PRE-R2).",
+      "required": [
+        "listaId",
+        "productoId",
+        "productoUnidadId",
+        "valor",
+        "incluyeImpuesto",
+        "version"
+      ],
+      "properties": {
+        "listaId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "productoId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "productoUnidadId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "valor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/decimal"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "En la base de la lista. null = el ítem se quitó de la lista: la unidad ya no tiene precio propio en ella."
+        },
+        "incluyeImpuesto": {
+          "type": "boolean",
+          "description": "Copia del indicador de la lista (ADR-013)."
+        },
+        "version": {
+          "$ref": "#/$defs/version",
+          "description": "Versión del ítem."
+        }
+      }
+    },
+    "ListaPrecios": {
+      "type": "object",
+      "description": "Cabecera completa de la lista, sin ítems.",
+      "required": [
+        "id",
+        "nombre",
+        "moneda",
+        "incluyeImpuesto",
+        "predeterminada",
+        "derivarPorFactor",
+        "redondeoDerivado",
+        "vigenteDesde",
+        "establecimientoIds",
+        "activo",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1
+        },
+        "moneda": {
+          "enum": [
+            "PEN"
+          ]
+        },
+        "incluyeImpuesto": {
+          "type": "boolean",
+          "description": "Los valores incluyen ISC e IGV (ADR-013)."
+        },
+        "predeterminada": {
+          "type": "boolean",
+          "description": "Una sola por tenant (PRE-R1)."
+        },
+        "derivarPorFactor": {
+          "type": "boolean"
+        },
+        "redondeoDerivado": {
+          "enum": [
+            "TRUNCAR_2",
+            "HALF_UP_2"
+          ]
+        },
+        "vigenteDesde": {
+          "$ref": "#/$defs/fecha"
+        },
+        "vigenteHasta": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fecha"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Inclusive; null o ausente = sin fin."
+        },
+        "establecimientoIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "description": "Vacío = disponible para todos."
+        },
+        "activo": {
+          "type": "boolean"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        }
+      }
+    },
+    "Beneficio": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "tipo",
+            "valor"
+          ],
+          "properties": {
+            "tipo": {
+              "const": "PORCENTAJE"
+            },
+            "valor": {
+              "type": "string",
+              "pattern": "^(100(\\.0{1,6})?|[1-9]?[0-9](\\.[0-9]{1,6})?)$",
+              "not": {
+                "pattern": "^0(\\.0+)?$"
+              },
+              "description": "0 < p ≤ 100."
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "tipo",
+            "valor"
+          ],
+          "properties": {
+            "tipo": {
+              "const": "MONTO_UNITARIO"
+            },
+            "valor": {
+              "$ref": "#/$defs/decimalPositivo",
+              "description": "Soles por unidad base, en la base de la lista (R419, R422)."
+            }
+          }
+        }
+      ]
+    },
+    "Promocion": {
+      "type": "object",
+      "description": "Estado completo de la promoción.",
+      "required": [
+        "id",
+        "nombre",
+        "tipo",
+        "regla",
+        "beneficio",
+        "vigenteDesde",
+        "vigenteHasta",
+        "todosEstablecimientos",
+        "establecimientoIds",
+        "estado",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1
+        },
+        "tipo": {
+          "enum": [
+            "VOLUMEN",
+            "COMBO",
+            "CATEGORIA",
+            "MARCA",
+            "PRODUCTO"
+          ]
+        },
+        "regla": {
+          "type": "object",
+          "description": "Según tipo: contratos/esquemas/promociones."
+        },
+        "beneficio": {
+          "$ref": "#/$defs/Beneficio"
+        },
+        "vigenteDesde": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "vigenteHasta": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "todosEstablecimientos": {
+          "type": "boolean"
+        },
+        "establecimientoIds": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "$ref": "#/$defs/uuid"
+          },
+          "description": "Vacío si todosEstablecimientos."
+        },
+        "estado": {
+          "enum": [
+            "PROGRAMADA",
+            "ACTIVA",
+            "VENCIDA",
+            "PAUSADA"
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "VOLUMEN"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "regla": {
+                "$ref": "../../esquemas/promociones/volumen.v1.schema.json"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "COMBO"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "regla": {
+                "$ref": "../../esquemas/promociones/combo.v1.schema.json"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "CATEGORIA"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "regla": {
+                "$ref": "../../esquemas/promociones/categoria.v1.schema.json"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "MARCA"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "regla": {
+                "$ref": "../../esquemas/promociones/marca.v1.schema.json"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "tipo": {
+                "const": "PRODUCTO"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "regla": {
+                "$ref": "../../esquemas/promociones/producto.v1.schema.json"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "PaginaSnapshot": {
+      "type": "object",
+      "description": "Página de la instantánea de precios de un tenant. Las listas van antes que sus ítems. Sin listas es una sola página sin elementos.",
+      "required": [
+        "snapshotId",
+        "pagina",
+        "totalPaginas",
+        "listas",
+        "items"
+      ],
+      "properties": {
+        "snapshotId": {
+          "$ref": "#/$defs/uuid",
+          "description": "Igual en todas las páginas de la misma instantánea."
+        },
+        "pagina": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "totalPaginas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "listas": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ListaPrecios"
+          }
+        },
+        "items": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/Precio"
+          },
+          "description": "El productor corta antes si el evento se acerca al límite de mensaje de NATS (1 MB)."
+        }
+      }
+    }
+  }
+}

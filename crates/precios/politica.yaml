@@ -1,0 +1,14 @@
+# Política rol → permisos de precios (ADR-019; sv_plataforma::auth::Politica).
+# Fuente: 02-identidad requirements §5.1 y 06 requirements §5.1.
+# Cuentas de servicio (gRPC interno, design §3.1): por azp (R121), con lo mínimo.
+roles:
+  empresa-owner: [precios:leer, precios:editar]
+  empresa-admin: [precios:leer, precios:editar]
+  almacenero: [precios:leer]
+  vendedor: [precios:leer]
+  cajero: [precios:leer]
+  reportes-lectura: [precios:leer]
+servicios:
+  svc-ventas: [precios:cotizar]
+  svc-compras: [precios:calcular-impuestos]
+  svc-reportes: [precios:snapshots]

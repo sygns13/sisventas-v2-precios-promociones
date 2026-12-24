@@ -1,0 +1,21 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d1e06",
+  "source": "/sisventas/organizacion",
+  "type": "pe.sisventas.organizacion.ConfiguracionEmpresaActualizada.v1",
+  "subject": "01938f00-0000-7000-8000-00000000e001",
+  "time": "2026-12-15T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-000000000006",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 2,
+  "data": {
+    "impresionCopias": 2,
+    "impresionVistaPrevia": true,
+    "impresionFormato": "TICKET_80MM",
+    "mfaObligatorioAdmins": true,
+    "monedaPredeterminada": "PEN",
+    "version": 2
+  }
+}

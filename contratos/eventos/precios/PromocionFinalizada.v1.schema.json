@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PromocionFinalizada v1",
+  "description": "Una promoción activa vence o se pausa (H-PRE-02). Estado completo. Subject NATS: sv.precios.promocion_finalizada.v1. Productor: precios. Sobre subject = id de la promoción; aggregateversion = version de la promoción (06-precios-promociones design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/precios"
+    },
+    "type": {
+      "const": "pe.sisventas.precios.PromocionFinalizada.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/precios.v1.schema.json#/$defs/Promocion",
+      "properties": {
+        "estado": {
+          "enum": [
+            "VENCIDA",
+            "PAUSADA"
+          ]
+        }
+      }
+    }
+  }
+}

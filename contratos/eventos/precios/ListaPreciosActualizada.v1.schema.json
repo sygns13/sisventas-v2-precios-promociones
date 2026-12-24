@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ListaPreciosActualizada v1",
+  "description": "Alta o cambio en la cabecera de una lista (H-PRE-01). Estado completo. Subject NATS: sv.precios.lista_precios_actualizada.v1. Productor: precios. Sobre subject = id de la lista; aggregateversion = version de la lista (06-precios-promociones design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/precios"
+    },
+    "type": {
+      "const": "pe.sisventas.precios.ListaPreciosActualizada.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/precios.v1.schema.json#/$defs/ListaPrecios"
+    }
+  }
+}

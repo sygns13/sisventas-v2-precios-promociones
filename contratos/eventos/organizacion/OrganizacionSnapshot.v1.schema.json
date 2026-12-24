@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "OrganizacionSnapshot v1",
+  "description": "Instantánea del tenant para reconstruir réplicas (SolicitarSnapshots o migración; ADR-015 §7). Nunca dispara efectos de negocio. Subject NATS: sv.organizacion.organizacion_snapshot.v1. Productor: organizacion. Sobre subject = id del tenant; aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.OrganizacionSnapshot.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/EstadoTenant"
+    }
+  }
+}

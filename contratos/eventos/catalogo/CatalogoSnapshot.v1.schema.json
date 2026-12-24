@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CatalogoSnapshot v1",
+  "description": "Página de la instantánea del tenant para reconstruir réplicas (SolicitarSnapshots o migración; ADR-015 §7). Nunca dispara efectos de negocio. Para descartar datos antiguos se compara la version de cada producto o maestro. Estado completo. Subject NATS: sv.catalogo.catalogo_snapshot.v1. Productor: catalogo. Sobre subject = snapshotId; aggregateversion = pagina (04-catalogo design §4).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/catalogo"
+    },
+    "type": {
+      "const": "pe.sisventas.catalogo.CatalogoSnapshot.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/catalogo.v1.schema.json#/$defs/PaginaSnapshot"
+    }
+  }
+}

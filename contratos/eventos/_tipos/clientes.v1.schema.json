@@ -1,0 +1,220 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Tipos comunes de los eventos de Clientes v1",
+  "description": "Agregado de Clientes (05-clientes design §2 y §4) que comparten los eventos de eventos/clientes/. Estado completo, no deltas; lleva su version (concurrencia optimista).",
+  "$defs": {
+    "uuid": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "version": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "textoOpcional": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "monto": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$",
+      "description": "Soles (PEN) ≥ 0 como string, hasta 2 decimales (ADR-013, R377)."
+    },
+    "Credito": {
+      "type": "object",
+      "description": "Crédito del cliente (CLI-R3). disponible = máx(0, linea − usado), y 0 si está bloqueado.",
+      "required": [
+        "linea",
+        "usado",
+        "disponible",
+        "bloqueado",
+        "bloqueoManual",
+        "motivoBloqueo"
+      ],
+      "properties": {
+        "linea": {
+          "$ref": "#/$defs/monto"
+        },
+        "usado": {
+          "$ref": "#/$defs/monto",
+          "description": "Saldo por cobrar según Caja (SaldoClienteActualizado)."
+        },
+        "disponible": {
+          "$ref": "#/$defs/monto"
+        },
+        "bloqueado": {
+          "type": "boolean",
+          "description": "Equivale a motivoBloqueo distinto de null."
+        },
+        "bloqueoManual": {
+          "type": "boolean",
+          "description": "Bloqueo puesto por un usuario, aunque el motivo sea otro."
+        },
+        "motivoBloqueo": {
+          "enum": [
+            "NO_HABIDO",
+            "BLOQUEO_MANUAL",
+            "SIN_LINEA",
+            null
+          ],
+          "description": "Si hay varios, el primero en este orden."
+        }
+      },
+      "if": {
+        "properties": {
+          "bloqueado": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "motivoBloqueo": {
+            "type": "string"
+          },
+          "disponible": {
+            "pattern": "^0(\\.0+)?$"
+          }
+        }
+      },
+      "else": {
+        "properties": {
+          "motivoBloqueo": {
+            "type": "null"
+          }
+        }
+      }
+    },
+    "Cliente": {
+      "type": "object",
+      "description": "Cliente completo, activo o no. Contiene datos personales: no registrarlo en logs (CLI-NF3).",
+      "required": [
+        "id",
+        "tipoDocumento",
+        "numeroDocumento",
+        "nombre",
+        "nombreComercial",
+        "direccion",
+        "ubigeo",
+        "correos",
+        "telefono",
+        "esClientesVarios",
+        "condicionSunat",
+        "estadoContribuyente",
+        "condicionConsultadaEn",
+        "credito",
+        "activo",
+        "version"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/uuid"
+        },
+        "tipoDocumento": {
+          "type": "string",
+          "pattern": "^[0-9A-Z]$",
+          "description": "Catálogo SUNAT 06."
+        },
+        "numeroDocumento": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Normalizado (R371). \"-\" en Clientes varios (R370)."
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1
+        },
+        "nombreComercial": {
+          "$ref": "#/$defs/textoOpcional"
+        },
+        "direccion": {
+          "$ref": "#/$defs/textoOpcional"
+        },
+        "ubigeo": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "pattern": "^[0-9]{6}$"
+        },
+        "correos": {
+          "type": "array",
+          "maxItems": 3,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "telefono": {
+          "$ref": "#/$defs/textoOpcional"
+        },
+        "esClientesVarios": {
+          "type": "boolean",
+          "description": "Cliente genérico del tenant (CLI-R4)."
+        },
+        "condicionSunat": {
+          "enum": [
+            "HABIDO",
+            "NO_HABIDO",
+            "NO_APLICA",
+            "DESCONOCIDO"
+          ],
+          "description": "NO_APLICA si el documento no es un RUC."
+        },
+        "estadoContribuyente": {
+          "$ref": "#/$defs/textoOpcional"
+        },
+        "condicionConsultadaEn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "format": "date-time",
+          "description": "UTC (ADR-012)."
+        },
+        "credito": {
+          "$ref": "#/$defs/Credito"
+        },
+        "activo": {
+          "type": "boolean"
+        },
+        "version": {
+          "$ref": "#/$defs/version",
+          "description": "También sube con el crédito usado (R375)."
+        }
+      }
+    },
+    "PaginaSnapshot": {
+      "type": "object",
+      "required": [
+        "snapshotId",
+        "pagina",
+        "totalPaginas",
+        "clientes"
+      ],
+      "properties": {
+        "snapshotId": {
+          "$ref": "#/$defs/uuid"
+        },
+        "pagina": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "totalPaginas": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "clientes": {
+          "type": "array",
+          "maxItems": 1000,
+          "items": {
+            "$ref": "#/$defs/Cliente"
+          },
+          "description": "Se corta antes por tamaño (evento < 1 MB)."
+        }
+      }
+    }
+  }
+}

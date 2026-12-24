@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "TasasImpuestoActualizadas v1",
+  "description": "Cualquier cambio de tasas (H-ORG-04). Todas las tasas del tenant. Subject NATS: sv.organizacion.tasas_impuesto_actualizadas.v1. Productor: organizacion. Sobre subject = id del tenant; aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.TasasImpuestoActualizadas.v1"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "tasas"
+      ],
+      "properties": {
+        "tasas": {
+          "type": "array",
+          "items": {
+            "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/TasaImpuesto"
+          }
+        }
+      }
+    }
+  }
+}

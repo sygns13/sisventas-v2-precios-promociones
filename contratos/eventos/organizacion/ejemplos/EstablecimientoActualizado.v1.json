@@ -1,0 +1,26 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d1e03",
+  "source": "/sisventas/organizacion",
+  "type": "pe.sisventas.organizacion.EstablecimientoActualizado.v1",
+  "subject": "01938f00-0000-7000-8000-0000000a0001",
+  "time": "2026-12-15T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-000000000003",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 3,
+  "data": {
+    "id": "01938f00-0000-7000-8000-0000000a0001",
+    "nombre": "Almacén Norte",
+    "codigo": "A01",
+    "codigoSunat": "0001",
+    "esPuntoVenta": false,
+    "esAlmacen": true,
+    "direccion": "Jr. Simón Bolívar 450",
+    "ubigeo": "020101",
+    "heredaDomicilioFiscal": false,
+    "activo": true,
+    "version": 3
+  }
+}

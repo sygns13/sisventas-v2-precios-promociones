@@ -6,6 +6,11 @@
 //!
 //! - `contratos/fixtures/`: casos dorados de cálculo y vectores de tokens;
 //! - `contratos/eventos/`: JSON Schema y ejemplos de los eventos que se prueban;
+//! - `contratos/esquemas/`: reglas de promoción por tipo;
+//! - `contratos/proto/`: gRPC propio y de los servicios que se llaman (los
+//!   compila `crates/precios/build.rs`);
+//! - `contratos/graphql/`: SDL del subgrafo;
+//! - `contratos/catalogos/`: montos del ICBPER (R436);
 //! - `crates/sv-plataforma/migraciones/`: DDL común de `libs-go/datos`, solo el
 //!   bloque `Up` de goose, que es lo que aplica `sqlx`.
 
@@ -25,35 +30,74 @@ type Resultado<T> = Result<T, Box<dyn Error>>;
 
 const MANIFIESTO: &str = "MANIFIESTO.sha256";
 
-/// Una copia: archivos `extension` de `directorios` (relativos a `origen`).
+/// Una copia: archivos que terminan en `sufijo` de `directorios` (relativos a `origen`).
 struct Copia {
     origen: &'static str,
     destino: &'static str,
     directorios: &'static [&'static str],
-    extension: &'static str,
+    sufijo: &'static str,
     transformar: fn(&str) -> Resultado<String>,
 }
 
-const COPIAS: [Copia; 3] = [
+const COPIAS: [Copia; 7] = [
     Copia {
         origen: "../contratos/fixtures",
         destino: "contratos/fixtures",
         directorios: &["auth", "calculo", "esquemas"],
-        extension: "json",
+        sufijo: ".json",
         transformar: igual,
     },
     Copia {
         origen: "../contratos/eventos",
         destino: "contratos/eventos",
-        directorios: &["_comun", "ping", "ping/ejemplos"],
-        extension: "json",
+        directorios: &[
+            "_comun",
+            "_tipos",
+            "ping",
+            "ping/ejemplos",
+            "precios",
+            "precios/ejemplos",
+            "catalogo",
+            "catalogo/ejemplos",
+            "organizacion",
+            "organizacion/ejemplos",
+        ],
+        sufijo: ".json",
+        transformar: igual,
+    },
+    Copia {
+        origen: "../contratos/esquemas",
+        destino: "contratos/esquemas",
+        directorios: &["promociones"],
+        sufijo: ".json",
+        transformar: igual,
+    },
+    Copia {
+        origen: "../contratos/proto",
+        destino: "contratos/proto",
+        directorios: &["sv/precios/v1", "sv/catalogo/v1", "sv/organizacion/v1"],
+        sufijo: ".proto",
+        transformar: igual,
+    },
+    Copia {
+        origen: "../contratos/graphql",
+        destino: "contratos/graphql",
+        directorios: &["."],
+        sufijo: "precios.graphql",
+        transformar: igual,
+    },
+    Copia {
+        origen: "../contratos/catalogos",
+        destino: "contratos/catalogos",
+        directorios: &["icbper"],
+        sufijo: ".csv",
         transformar: igual,
     },
     Copia {
         origen: "../libs-go/datos/migraciones",
         destino: "crates/sv-plataforma/migraciones",
         directorios: &["."],
-        extension: "sql",
+        sufijo: ".sql",
         transformar: solo_up,
     },
 ];
@@ -120,8 +164,8 @@ fn leer(base: &Path, c: &Copia) -> Resultado<Archivos> {
         };
         for entrada in entradas {
             let ruta = entrada?.path();
-            if ruta.extension().is_some_and(|x| x == c.extension)
-                && let Some(nombre) = ruta.file_name().and_then(|n| n.to_str())
+            if let Some(nombre) = ruta.file_name().and_then(|n| n.to_str())
+                && nombre.ends_with(c.sufijo)
             {
                 let clave = if *dir == "." {
                     nombre.to_owned()
@@ -222,7 +266,7 @@ mod pruebas {
             origen: "origen",
             destino: "copia",
             directorios: &["calculo"],
-            extension: "json",
+            sufijo: ".json",
             transformar: igual,
         };
         for dir in ["origen/calculo", "copia/calculo"] {

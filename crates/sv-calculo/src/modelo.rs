@@ -200,7 +200,7 @@ pub enum DescuentoManual {
 }
 
 /// ISC según el sistema de cálculo (catálogo SUNAT 08, R322).
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(tag = "sistema")]
 pub enum Isc {
     /// 01: porcentaje sobre el valor de venta.

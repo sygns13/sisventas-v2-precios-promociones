@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ConfiguracionEmpresaActualizada v1",
+  "description": "Cambio de preferencias (H-ORG-06). Estado completo. Subject NATS: sv.organizacion.configuracion_empresa_actualizada.v1. Productor: organizacion. Sobre subject = id del tenant; aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.ConfiguracionEmpresaActualizada.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/PreferenciasEmpresa"
+    }
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "specversion": "1.0",
+  "id": "01938f5e-7c1a-7b3e-9d2f-4a6b8c0d2e04",
+  "source": "/sisventas/catalogo",
+  "type": "pe.sisventas.catalogo.UnidadVentaProductoActualizada.v1",
+  "subject": "01938f00-0000-7000-8000-0000000d0001",
+  "time": "2026-12-22T15:04:05.123Z",
+  "datacontenttype": "application/json",
+  "tenantid": "01938f00-0000-7000-8000-00000000e001",
+  "correlationid": "01938f5e-5000-7000-8000-000000000104",
+  "traceparent": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01",
+  "aggregateversion": 2,
+  "data": {
+    "productoId": "01938f00-0000-7000-8000-0000000d0001",
+    "unidades": [
+      {
+        "id": "01938f00-0000-7000-8000-0000000d0101",
+        "unidadMedidaId": "01938f00-0000-7000-8000-0000000c0302",
+        "nombre": "Paquete",
+        "abreviatura": "PQT",
+        "codigoUnidadSunat": "PK",
+        "factor": "1",
+        "esBase": true,
+        "codigoBarras": "7750000000011",
+        "activo": true
+      },
+      {
+        "id": "01938f00-0000-7000-8000-0000000d0102",
+        "unidadMedidaId": "01938f00-0000-7000-8000-0000000c0301",
+        "nombre": "Caja x 10",
+        "abreviatura": "CJ10",
+        "codigoUnidadSunat": "BX",
+        "factor": "10",
+        "esBase": false,
+        "codigoBarras": "7750000000028",
+        "activo": true
+      }
+    ],
+    "version": 2
+  }
+}

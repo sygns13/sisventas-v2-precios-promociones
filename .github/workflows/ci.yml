@@ -15,6 +15,9 @@ concurrency:
 jobs:
   rust:
     uses: sygns13/sisventas-v2-plataforma/.github/workflows/rust.yml@v1
+    permissions:
+      contents: read
+      packages: write
     with:
       servicio: precios-promociones
       cobertura-minima: 85

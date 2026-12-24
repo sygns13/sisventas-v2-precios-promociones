@@ -10,7 +10,7 @@ mod conexion;
 mod consumidor;
 mod metricas;
 mod relay;
-mod traza;
+pub(crate) mod traza;
 
 use rand::RngExt as _;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};

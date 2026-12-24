@@ -9,12 +9,14 @@
 //!   [`exigir`] pide permisos.
 //! - gRPC: [`CapaGrpc`] lo deja en las extensiones; el manejador llama a
 //!   [`Principal::autorizar`] y, si recibe el tenant, a [`tenant_de_servicio`].
+//! - Llamadas salientes: [`FuenteToken`] da el token de la cuenta de servicio.
 
 mod grpc;
 mod http;
 mod jwks;
 mod metricas;
 mod politica;
+mod servicio;
 mod verificar;
 
 use std::time::Duration;
@@ -25,6 +27,7 @@ use uuid::Uuid;
 pub use grpc::{CapaGrpc, ServicioGrpc};
 pub use http::{Permisos, autenticar, exigir, problema};
 pub use politica::{ErrorPolitica, Politica};
+pub use servicio::{ConfigServicio, ErrorToken, FuenteToken};
 pub use verificar::{ErrorVerificador, Verificador, extraer_bearer};
 
 use crate::{

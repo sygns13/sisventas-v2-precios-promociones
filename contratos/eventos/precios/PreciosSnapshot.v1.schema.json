@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "PreciosSnapshot v1",
+  "description": "Página de la instantánea del tenant para reconstruir réplicas (SolicitarSnapshots o migración; ADR-015 §7). Nunca dispara efectos de negocio. Estado completo. Subject NATS: sv.precios.precios_snapshot.v1. Productor: precios. Sobre subject = snapshotId; aggregateversion = pagina (06-precios-promociones design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/precios"
+    },
+    "type": {
+      "const": "pe.sisventas.precios.PreciosSnapshot.v1"
+    },
+    "data": {
+      "$ref": "../_tipos/precios.v1.schema.json#/$defs/PaginaSnapshot"
+    }
+  }
+}

@@ -41,7 +41,7 @@ tasks:
       - cargo audit
 
   contratos:sync:
-    desc: Copia fixtures y esquemas de ../contratos y el DDL común de ../libs-go, con manifiesto SHA-256 (R427, R437)
+    desc: Copia los contratos que usa el repo (../contratos) y el DDL común de ../libs-go, con manifiesto SHA-256 (R427, R437)
     cmds:
       - cargo run -q -p xtask -- contratos sync
 
@@ -49,6 +49,19 @@ tasks:
     desc: Copias contra su manifiesto e iguales al origen (si está el repo)
     cmds:
       - cargo run -q -p xtask -- contratos verificar
+
+  up:
+    desc: Construye y levanta el servicio en el stack local (requiere organizacion y catalogo; todo junto, `task up:precios` en plataforma)
+    cmds: ['task -d ../plataforma servicio:up SVC=precios']
+
+  replicas:
+    desc: "Carga inicial: pide a Catálogo y Organización los snapshots de esas empresas: task replicas -- -tenant <uuid>..."
+    cmds: ['docker exec sisventas-v2-precios-1 /precios replicas {{.CLI_ARGS}}']
+
+  logs:
+    desc: Logs del contenedor
+    interactive: true
+    cmds: ['docker logs -f --tail 200 sisventas-v2-precios-1']
 
   secretos:
     cmds:

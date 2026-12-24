@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Regla de promoción VOLUMEN v1",
+  "description": "Cantidad mínima de un producto en todo el documento. Campo `regla` de una promoción de tipo VOLUMEN (06-precios-promociones design §3.4).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "productoId",
+    "cantidadMinimaBase"
+  ],
+  "properties": {
+    "productoId": {
+      "type": "string",
+      "format": "uuid"
+    },
+    "cantidadMinimaBase": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,6})?$",
+      "not": {
+        "pattern": "^0(\\.0+)?$"
+      },
+      "description": "En unidad base; > 0, hasta 6 decimales."
+    }
+  }
+}

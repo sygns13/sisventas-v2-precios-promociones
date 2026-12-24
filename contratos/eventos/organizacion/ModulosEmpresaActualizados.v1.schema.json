@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "ModulosEmpresaActualizados v1",
+  "description": "Activación o desactivación de módulos (H-ORG-05, ADR-014). Estado completo. Subject NATS: sv.organizacion.modulos_empresa_actualizados.v1. Productor: organizacion. Sobre subject = id del tenant; aggregateversion = version del agregado (03-organizacion design §5).",
+  "allOf": [
+    {
+      "$ref": "../_comun/sobre.v1.schema.json"
+    }
+  ],
+  "properties": {
+    "source": {
+      "const": "/sisventas/organizacion"
+    },
+    "type": {
+      "const": "pe.sisventas.organizacion.ModulosEmpresaActualizados.v1"
+    },
+    "data": {
+      "type": "object",
+      "required": [
+        "modulos",
+        "requiereAjusteInicial"
+      ],
+      "properties": {
+        "modulos": {
+          "$ref": "../_tipos/organizacion.v1.schema.json#/$defs/ModulosEmpresa"
+        },
+        "requiereAjusteInicial": {
+          "type": "boolean",
+          "description": "true al reactivar INVENTARIO (ADR-014)."
+        }
+      }
+    }
+  }
+}
