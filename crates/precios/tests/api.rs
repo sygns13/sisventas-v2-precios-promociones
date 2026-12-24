@@ -104,6 +104,18 @@ async fn politica_de_descuento_por_empresa() {
     let (bd, idp) = (bd().await, IdpFalso::iniciar().await);
     let pool = bd.pool_app().await;
     let app = app(&bd, &idp).await;
+    let token = idp.firmar(&idp.usuario(TENANT_A, &["cajero"]));
+    let politica = |vendedor: &str, cajero: Value| {
+        let t = |rol: &str, v: Value| json!({"rol": rol, "topePorcentaje": v});
+        json!({"data": {"politicaDescuento": [
+            t("empresa-owner", Value::Null), t("empresa-admin", Value::Null), t("vendedor", vendedor.into()),
+            t("cajero", cajero), t("almacenero", Value::Null), t("reportes-lectura", Value::Null),
+        ]}})
+    };
+    // Sin política guardada, la inicial.
+    let (estado, v) = graphql(&app, &token, CONSULTA).await;
+    assert_eq!(estado, StatusCode::OK);
+    assert_eq!(v, politica("10", "10".into()));
     for (t, tope) in [(TENANT_A, "10.50"), (TENANT_B, "99")] {
         let mut tx = TxTenant::iniciar(&pool, TenantId::try_from(t).unwrap())
             .await
@@ -116,16 +128,8 @@ async fn politica_de_descuento_por_empresa() {
             .unwrap();
         tx.confirmar().await.unwrap();
     }
-    let token = idp.firmar(&idp.usuario(TENANT_A, &["cajero"]));
-    let (estado, v) = graphql(&app, &token, CONSULTA).await;
-    assert_eq!(estado, StatusCode::OK);
-    assert_eq!(
-        v,
-        json!({"data": {"politicaDescuento": [
-            {"rol": "cajero", "topePorcentaje": null},
-            {"rol": "vendedor", "topePorcentaje": "10.5"},
-        ]}})
-    );
+    let (_, v) = graphql(&app, &token, CONSULTA).await;
+    assert_eq!(v, politica("10.5", Value::Null));
     // El detalle de un fallo interno no sale.
     pool.close().await;
     let owner = sv_plataforma::datos::abrir(&bd.owner, 1).await.unwrap();

@@ -4,124 +4,33 @@
 
 mod comun;
 
-use std::{collections::HashMap, sync::Arc};
+use std::collections::HashMap;
 
-use axum::{
-    Router,
-    body::{Body, to_bytes},
-};
 use comun::{
-    aplicar, bd,
-    catalogo::{CatalogoFalso, producto, remotos},
+    aplicar,
+    app::{
+        App, BOTELLA, CAJA, CERVEZA, NORTE, PAPEL, PAQUETE, PRINCIPAL, R, app, app_con, campos,
+        tenant,
+    },
+    catalogo::{CatalogoFalso, producto},
     evento, eventos, filas, vaciar_outbox,
 };
 use futures_util::future::join_all;
-use http::{HeaderMap, Method, Request, StatusCode, header};
+use http::{Method, StatusCode, header};
 use precios::{
     listas::{Consulta, ErrorSnapshots, hoy, resolver, solicitar_snapshots},
     replicas::{Catalogo, Organizacion},
-    servicio::rutas,
 };
 use rust_decimal::{Decimal, dec};
 use serde_json::{Value, json};
-use sqlx::PgPool;
 use sv_plataforma::{
-    auth::Verificador,
     datos::TxTenant,
-    tenant::TenantId,
-    testkit::{Bateria, Bd, IdpFalso, Resultado, TENANT_A, TENANT_B, llamada_http},
+    testkit::{Bateria, Resultado, TENANT_A, TENANT_B, llamada_http},
 };
 use time::{Date, Duration as Dias, macros::date};
-use tower::ServiceExt as _;
-use uuid::{Uuid, uuid};
-
-// Datos de los ejemplos del contrato.
-const PAPEL: Uuid = uuid!("01938f00-0000-7000-8000-0000000d0001");
-const PAQUETE: Uuid = uuid!("01938f00-0000-7000-8000-0000000d0101");
-const CAJA: Uuid = uuid!("01938f00-0000-7000-8000-0000000d0102");
-const CERVEZA: Uuid = uuid!("01938f00-0000-7000-8000-0000000d0002");
-const BOTELLA: Uuid = uuid!("01938f00-0000-7000-8000-0000000d0201");
-const PRINCIPAL: Uuid = uuid!("01938f00-0000-7000-8000-0000000a0000");
-const NORTE: Uuid = uuid!("01938f00-0000-7000-8000-0000000a0001");
-
-struct App {
-    rutas: Router,
-    pool: PgPool,
-    idp: IdpFalso,
-    catalogo: CatalogoFalso,
-    _bd: Bd,
-}
-
-struct R {
-    estado: StatusCode,
-    cabeceras: HeaderMap,
-    v: Value,
-    texto: String,
-}
-
-/// Servicio con las réplicas de los ejemplos en las dos empresas.
-async fn app() -> App {
-    let catalogo = CatalogoFalso::default();
-    let url = catalogo.iniciar().await;
-    app_con(catalogo, &url).await
-}
-
-async fn app_con(catalogo: CatalogoFalso, url: &str) -> App {
-    let (bd, idp) = (bd().await, IdpFalso::iniciar().await);
-    let pool = bd.pool_app().await;
-    for t in [TENANT_A, TENANT_B] {
-        let e = evento("catalogo/ejemplos/CatalogoSnapshot", t, |_| {});
-        aplicar(&pool, &Catalogo, &e).await;
-        let e = evento("organizacion/ejemplos/OrganizacionSnapshot", t, |_| {});
-        aplicar(&pool, &Organizacion, &e).await;
-    }
-    let v = Verificador::nuevo(idp.config(precios::politica().unwrap()))
-        .await
-        .unwrap();
-    App {
-        rutas: rutas(&pool, v, Arc::new(remotos(url).await), vec![]),
-        pool,
-        idp,
-        catalogo,
-        _bd: bd,
-    }
-}
+use uuid::Uuid;
 
 impl App {
-    async fn pedir(
-        &self,
-        t: Uuid,
-        m: &str,
-        ruta: &str,
-        cabeceras: &[(&str, &str)],
-        cuerpo: Option<Value>,
-    ) -> R {
-        let token = self.idp.firmar(&self.idp.usuario(t, &["empresa-admin"]));
-        let mut r = Request::builder()
-            .method(m)
-            .uri(format!("/api/precios{ruta}"))
-            .header(header::AUTHORIZATION, format!("Bearer {token}"));
-        for (k, v) in cabeceras {
-            r = r.header(*k, *v);
-        }
-        let cuerpo = cuerpo.map_or_else(Body::empty, |v| Body::from(v.to_string()));
-        let r = self
-            .rutas
-            .clone()
-            .oneshot(r.body(cuerpo).unwrap())
-            .await
-            .unwrap();
-        let (estado, cabeceras) = (r.status(), r.headers().clone());
-        let texto = to_bytes(r.into_body(), usize::MAX).await.unwrap().to_vec();
-        let texto = String::from_utf8(texto).unwrap();
-        R {
-            estado,
-            cabeceras,
-            v: serde_json::from_str(&texto).unwrap_or_default(),
-            texto,
-        }
-    }
-
     async fn alta(&self, t: Uuid, d: Value) -> R {
         let k = Uuid::now_v7().to_string();
         self.pedir(t, "POST", "/listas", &[("idempotency-key", &k)], Some(d))
@@ -182,25 +91,12 @@ impl App {
     }
 }
 
-fn tenant(t: Uuid) -> TenantId {
-    TenantId::try_from(t).unwrap()
-}
-
 fn datos(nombre: &str, otros: Value) -> Value {
     let mut v = json!({"nombre": nombre, "vigenteDesde": "2026-01-01"});
     for (k, x) in otros.as_object().unwrap() {
         v[k] = x.clone();
     }
     v
-}
-
-/// Campos con error de un 422.
-fn campos(r: &R) -> Vec<String> {
-    assert_eq!(r.estado, StatusCode::UNPROCESSABLE_ENTITY, "{}", r.texto);
-    assert_eq!(r.v["title"], "Datos inválidos");
-    let e = r.v["errors"].as_object().unwrap();
-    assert!(e.values().all(|m| m[0].is_string()));
-    e.keys().cloned().collect()
 }
 
 #[tokio::test]

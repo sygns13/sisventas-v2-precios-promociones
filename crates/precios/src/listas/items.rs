@@ -69,12 +69,12 @@ pub(super) struct Precio {
 type Fila = (Uuid, Uuid, Uuid, Decimal, i32);
 
 /// Decimal como string, sin ceros a la derecha (ADR-013).
-pub(super) fn texto(d: Decimal) -> String {
+pub(crate) fn texto(d: Decimal) -> String {
     d.normalize().to_string()
 }
 
 /// Decimal del contrato: `^(0|[1-9][0-9]{0,11})(\.[0-9]{1,6})?$`.
-fn decimal(s: &str) -> Option<Decimal> {
+pub(crate) fn decimal(s: &str) -> Option<Decimal> {
     let (entero, fraccion) = match s.split_once('.') {
         Some((e, f)) => (e, Some(f)),
         None => (s, None),

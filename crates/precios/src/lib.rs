@@ -4,17 +4,23 @@
 //! - [`servicio`]: arranque y apagado.
 //! - [`replicas`]: copias de Catálogo y Organización, mantenidas por eventos.
 //! - [`listas`]: listas de precios, ítems y qué precio rige (H-PRE-01).
+//! - [`promociones`]: promociones, su vigencia y sus eventos (H-PRE-02).
+//! - [`descuentos`]: topes del descuento manual por rol (PRE-R6).
+//! - [`condiciones`]: lo que el motor necesita además del precio, en caché.
 //! - [`http`]: comandos REST.
 //! - [`grpc`]: `sv.precios.v1.MotorPreciosService`, para Ventas y Compras.
 //! - [`graphql`]: subgrafo de lectura.
 //! - [`remotos`]: llamadas a Catálogo y Organización con el token de servicio.
 
+pub mod condiciones;
 pub mod config;
+pub mod descuentos;
 pub mod error;
 pub mod graphql;
 pub mod grpc;
 pub mod http;
 pub mod listas;
+pub mod promociones;
 pub mod proto;
 pub mod remotos;
 pub mod replicas;

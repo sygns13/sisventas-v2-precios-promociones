@@ -218,3 +218,36 @@ async fn empresas_conocidas() {
     let e = conocidas(&bd.pool_relay().await).await.unwrap_err();
     assert!(es_codigo(&e, CODIGO_SIN_PRIVILEGIO), "{e}");
 }
+
+/// El job ve qué empresas tienen vigencias por anunciar, y nada más.
+#[tokio::test]
+async fn vigencias_pendientes() {
+    let bd = bd().await;
+    let pool = bd.pool_app().await;
+    for t in [TENANT_A, TENANT_B] {
+        sembrar(&pool, t).await; // promoción de enero de 2026, sin anunciar
+    }
+    let pendientes = async |pool: &PgPool, ahora: &str| -> Result<Vec<Uuid>, sqlx::Error> {
+        sqlx::query_scalar("SELECT precios_vigencias_pendientes($1::text::timestamptz)")
+            .bind(ahora.to_owned())
+            .fetch_all(pool)
+            .await
+    };
+    for (ahora, espera) in [
+        ("2025-12-31T23:59:59Z", &[][..]),
+        ("2026-01-01T00:00:00Z", &[TENANT_A, TENANT_B]),
+        ("2026-02-01T00:00:00Z", &[]),
+    ] {
+        assert_eq!(pendientes(&pool, ahora).await.unwrap(), espera, "{ahora}");
+    }
+    let publicar = "UPDATE promociones SET publicada = true";
+    sql(&pool, TENANT_A, publicar).await.unwrap();
+    let p = pendientes(&pool, "2026-01-15T00:00:00Z").await.unwrap();
+    assert_eq!(p, [TENANT_B]);
+    let p = pendientes(&pool, "2026-03-01T00:00:00Z").await.unwrap();
+    assert_eq!(p, [TENANT_A]);
+    let e = pendientes(&bd.pool_relay().await, "2026-01-15T00:00:00Z")
+        .await
+        .unwrap_err();
+    assert!(es_codigo(&e, CODIGO_SIN_PRIVILEGIO), "{e}");
+}
