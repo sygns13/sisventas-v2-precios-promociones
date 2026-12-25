@@ -5,23 +5,38 @@ extend schema @link(url: "https://specs.apollo.dev/federation/v2.5", import: ["@
 type Query {
   "activo sin valor = todas."
   listasPrecios(activo: Boolean): [ListaPrecios!]!
-  "Ítems por nombre o código del producto. pagina empieza en 0."
+  """
+  Precios propios de la lista, por código de producto. buscar: palabras del código o del nombre, sin tildes.
+  pagina empieza en 0; tamano, hasta 100.
+  """
   itemsLista(listaId: ID!, buscar: String, categoriaId: ID, pagina: Int = 0, tamano: Int = 50): ItemListaPagina!
   "estado sin valor = todas."
   promociones(estado: EstadoPromocion): [Promocion!]!
   "Topes del descuento manual de los seis roles (PRE-R6). Sin política guardada, los iniciales."
   politicaDescuento: [TopeDescuento!]!
+  """
+  Precio de un producto con el cálculo de la venta (H-PRE-05). No guarda nada; igual que POST /simular. Si no se puede
+  calcular: null y el código en errors (SIN_PRECIO, SIN_TASA_VIGENTE…).
+  """
+  simular(datos: SimulacionDatos!): Simulacion
 }
 
 type ProductoUnidad @key(fields: "id") {
   id: ID!
-  "null = sin precio. Sin listaId: la del establecimiento y, si no, la predeterminada (H-PRE-01)."
+  """
+  Precio de hoy. null = sin precio. Sin listaId: el de la lista del establecimiento y, si no, el de la predeterminada
+  (H-PRE-01). Con listaId, solo esa, si está activa y vigente. Si hay precio y no se puede calcular (p. ej.
+  SIN_TASA_VIGENTE): null y el código en errors.
+  """
   precio(establecimientoId: ID, listaId: ID): PrecioVigente
 }
 
 type Producto @key(fields: "id") {
   id: ID!
-  "Promoción activa que alcanza al producto, si hay."
+  """
+  Promoción activa que alcanza al producto, aunque su condición (VOLUMEN, COMBO) dependa del pedido. Si hay varias, la de
+  mayor descuento en una unidad base; si empatan, la que vence antes. Sin establecimientoId, solo las de todos.
+  """
   promocionVigente(establecimientoId: ID): Promocion
 }
 
@@ -61,6 +76,10 @@ type ItemLista {
   productoUnidad: ProductoUnidad!
   "En la base de la lista (con o sin impuesto)."
   valor: Decimal!
+  "Sin impuestos, con las tasas de hoy, aunque la lista no rija. null = no se puede calcular (código en errors)."
+  valorUnitario: Decimal
+  "Con ISC e IGV, sin ICBPER. Igual que valorUnitario."
+  precioConImpuesto: Decimal
   version: Int!
 }
 
@@ -75,7 +94,7 @@ type Promocion {
   id: ID!
   nombre: String!
   tipo: TipoPromocion!
-  "Texto para la pantalla, con los nombres de productos, categorías o marcas."
+  "Texto para la pantalla: nombres de los productos, categorías o marcas que reciben el beneficio; hasta 5."
   aplicaA: String!
   "Según el tipo: contratos/esquemas/promociones."
   regla: JSON!
@@ -95,6 +114,43 @@ type Beneficio {
   tipo: TipoBeneficio!
   "Porcentaje, o soles por unidad base (R422)."
   valor: Decimal!
+}
+
+input SimulacionDatos {
+  productoId: ID!
+  productoUnidadId: ID!
+  "En la unidad de venta; > 0."
+  cantidad: Decimal!
+  "Otros productos del pedido: solo cuentan para las promociones COMBO."
+  otrosProductoIds: [ID!]
+  "null = lista predeterminada y promociones de todos los establecimientos."
+  establecimientoId: ID
+  "null = la que corresponda (H-PRE-01)."
+  listaId: ID
+  "null = hoy (America/Lima)."
+  fecha: Date
+}
+
+type Simulacion {
+  listaId: ID!
+  "precioLista e importeLista incluyen ISC e IGV."
+  incluyeImpuesto: Boolean!
+  precioLista: Decimal!
+  cantidad: Decimal!
+  "precioLista × cantidad."
+  importeLista: Decimal!
+  "La que se aplicó; null = ninguna."
+  promocion: Promocion
+  "Sin impuestos, ya restado del subtotal."
+  descuento: Decimal!
+  "Sin impuestos."
+  subtotal: Decimal!
+  isc: Decimal!
+  "Porcentaje; 0 si no es gravado."
+  tasaIgv: Decimal!
+  igv: Decimal!
+  icbper: Decimal!
+  total: Decimal!
 }
 
 type TopeDescuento {

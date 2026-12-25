@@ -11,6 +11,7 @@ pub mod app;
 pub mod casos;
 pub mod catalogo;
 pub mod grpc;
+pub mod sql;
 
 use std::{fs, future::Future, path::PathBuf, time::Duration};
 

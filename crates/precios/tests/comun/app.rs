@@ -78,7 +78,14 @@ pub async fn app_con(catalogo: CatalogoFalso, url: &str) -> App {
         .await
         .unwrap();
     App {
-        rutas: rutas(&pool, v.clone(), Arc::new(remotos(url).await), vec![]),
+        rutas: rutas(
+            &pool,
+            v.clone(),
+            Arc::new(remotos(url).await),
+            // No escucha avisos: vence sola.
+            CacheCondiciones::nueva(pool.clone()),
+            vec![],
+        ),
         pool,
         idp,
         catalogo,
@@ -129,9 +136,27 @@ impl App {
         cuerpo: Option<Value>,
     ) -> R {
         let token = self.idp.firmar(&self.idp.usuario(t, &["empresa-admin"]));
+        let ruta = format!("/api/precios{ruta}");
+        self.llamar(&token, m, &ruta, cabeceras, cuerpo).await
+    }
+
+    /// `POST` de un JSON a una ruta completa.
+    pub async fn enviar_a(&self, ruta: &str, token: &str, cuerpo: Value) -> R {
+        let json = [("content-type", "application/json")];
+        self.llamar(token, "POST", ruta, &json, Some(cuerpo)).await
+    }
+
+    async fn llamar(
+        &self,
+        token: &str,
+        m: &str,
+        ruta: &str,
+        cabeceras: &[(&str, &str)],
+        cuerpo: Option<Value>,
+    ) -> R {
         let mut r = Request::builder()
             .method(m)
-            .uri(format!("/api/precios{ruta}"))
+            .uri(ruta)
             .header(header::AUTHORIZATION, format!("Bearer {token}"));
         for (k, v) in cabeceras {
             r = r.header(*k, *v);

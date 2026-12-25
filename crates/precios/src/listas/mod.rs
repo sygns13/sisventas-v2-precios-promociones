@@ -6,6 +6,7 @@
 
 mod csv;
 mod items;
+mod lecturas;
 mod resolucion;
 mod snapshots;
 
@@ -22,7 +23,8 @@ use uuid::Uuid;
 pub use csv::exportar;
 pub use items::{ItemDatos, ItemLista, ItemsDatos, guardar_items, quitar_item};
 pub(crate) use items::{decimal, texto};
-pub use resolucion::{Consulta, lista_sin_precio, resolver};
+pub use lecturas::{Filtro, ItemLeido, PaginaItems, items, listar, por_ids};
+pub use resolucion::{Consulta, PrecioConDatos, lista_sin_precio, resolver, resolver_con_datos};
 pub use snapshots::{ErrorSnapshots, solicitar_snapshots};
 
 use crate::error::{Campos, Error};

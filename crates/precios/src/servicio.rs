@@ -103,6 +103,7 @@ impl Servicio {
             &self.app,
             self.verificador.clone(),
             Arc::clone(&self.remotos),
+            condiciones.clone(),
             vec![
                 datos::chequeo(&self.app),
                 eventos::chequeo(&self.nats_relay),
@@ -228,17 +229,20 @@ pub async fn servir_grpc(
         .await
 }
 
-/// Rutas HTTP: salud (sin token), REST y el subgrafo.
+/// Rutas HTTP: salud (sin token), REST y el subgrafo. `condiciones` es la caché
+/// que escucha los avisos.
 pub fn rutas(
     app: &PgPool,
     v: Verificador,
     remotos: Arc<Remotos>,
+    condiciones: CacheCondiciones,
     chequeos: Vec<salud::Chequeo>,
 ) -> Router {
+    let cotizador = Cotizador::nuevo(app.clone(), Arc::clone(&remotos), condiciones);
     Router::new()
         .route("/graphql", post(graphql::atender))
-        .with_state(graphql::esquema(app.clone()))
-        .merge(http::rutas(app.clone(), remotos))
+        .with_state(graphql::Subgrafo::nuevo(cotizador.clone()))
+        .merge(http::rutas(app.clone(), remotos, cotizador))
         .route_layer(from_fn_with_state(v, auth::autenticar))
         .merge(salud::rutas(chequeos, LIMITE_SALUD))
         .layer(CapaTraza::nueva("http"))

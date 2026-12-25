@@ -20,3 +20,4 @@ pub use modelo::{
     RedondeoDerivado, Regla, Tasa, Totales,
 };
 pub use motor::calcular;
+pub use promociones::{Destino, la_mayor, que_alcanzan};

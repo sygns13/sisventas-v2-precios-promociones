@@ -1,7 +1,7 @@
 //! Regla de una promoción: forma según el tipo (JSON Schema de
 //! `contratos/esquemas/promociones`, design §3.4) y referencias a Catálogo.
 
-use std::{collections::BTreeSet, sync::LazyLock};
+use std::sync::LazyLock;
 
 use jsonschema::{Validator, error::ValidationErrorKind, paths::LocationSegment};
 use serde::{Deserialize, Serialize};
@@ -197,6 +197,20 @@ impl Regla {
         }
     }
 
+    /// Productos, categorías o marcas que reciben el beneficio.
+    pub(super) fn beneficiados(&self) -> Vec<Uuid> {
+        match self {
+            Self::Volumen { producto_id: p, .. }
+            | Self::Combo {
+                producto_beneficiado_id: p,
+                ..
+            } => vec![*p],
+            Self::Categoria { categoria_ids: ids }
+            | Self::Marca { marca_ids: ids }
+            | Self::Producto { producto_ids: ids } => ids.clone(),
+        }
+    }
+
     /// Pide a Catálogo los productos que aún no llegaron por eventos y los
     /// guarda en la réplica, sin transacción abierta durante la llamada.
     pub(super) async fn traer_productos(
@@ -208,26 +222,8 @@ impl Regla {
         let (Clase::Producto, refs) = self.referencias() else {
             return Ok(());
         };
-        let ids: BTreeSet<Uuid> = refs.into_iter().map(|(_, id)| id).collect();
-        let mut tx = TxTenant::iniciar(pool, a.tenant).await?;
-        let faltan: Vec<Uuid> = sqlx::query_scalar(
-            "SELECT e FROM unnest($1::uuid[]) AS e WHERE NOT EXISTS (SELECT 1 FROM r_productos p WHERE p.id = e)",
-        )
-        .bind(ids.into_iter().collect::<Vec<_>>())
-        .fetch_all(&mut *tx)
-        .await?;
-        tx.revertir().await?;
-        if faltan.is_empty() {
-            return Ok(());
-        }
-        let productos = catalogo
-            .productos(a.tenant, &faltan)
-            .await
-            .map_err(Error::Catalogo)?;
-        let mut tx = TxTenant::iniciar(pool, a.tenant).await?;
-        replicas::guardar_productos(&mut tx, productos).await?;
-        tx.confirmar().await?;
-        Ok(())
+        let ids = refs.into_iter().map(|(_, id)| id);
+        replicas::traer_productos(pool, catalogo, a.tenant, ids).await
     }
 
     /// Lo mencionado debe existir y estar activo; lo que ya estaba en la regla

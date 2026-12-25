@@ -69,9 +69,10 @@ impl Condiciones {
         }
     }
 
-    /// Entrada del motor para una compra: sin promociones ni tope.
+    /// Entrada del motor sin promociones ni tope: una compra, o el precio de una
+    /// unidad.
     #[must_use]
-    pub fn contexto_de_compra(&self) -> Contexto<'_> {
+    pub fn contexto_sin_descuentos(&self) -> Contexto<'_> {
         Contexto {
             tope_descuento_porcentaje: None,
             promociones: &[],
