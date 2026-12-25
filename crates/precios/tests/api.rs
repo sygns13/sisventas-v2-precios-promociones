@@ -413,6 +413,14 @@ async fn seguridad_grpc(idp: &IdpFalso, url: &str) {
             Code::InvalidArgument
         );
     }
+    // La verificación de la migración cotiza ventas del legado (R492).
+    for (azp, espera) in [
+        ("svc-migracion", Code::InvalidArgument),
+        ("svc-reportes", Code::PermissionDenied),
+    ] {
+        let token = idp.firmar(&idp.servicio(azp));
+        assert_eq!(pedir(token, a.clone()).await, espera, "{azp}");
+    }
     let con = |azp: &str| -> tonic::metadata::MetadataValue<_> {
         format!("Bearer {}", idp.firmar(&idp.servicio(azp)))
             .parse()
