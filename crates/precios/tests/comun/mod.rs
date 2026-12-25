@@ -8,7 +8,9 @@
 )]
 
 pub mod app;
+pub mod casos;
 pub mod catalogo;
+pub mod grpc;
 
 use std::{fs, future::Future, path::PathBuf, time::Duration};
 

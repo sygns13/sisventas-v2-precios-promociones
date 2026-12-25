@@ -22,7 +22,7 @@ use uuid::Uuid;
 pub use csv::exportar;
 pub use items::{ItemDatos, ItemLista, ItemsDatos, guardar_items, quitar_item};
 pub(crate) use items::{decimal, texto};
-pub use resolucion::{Consulta, resolver};
+pub use resolucion::{Consulta, lista_sin_precio, resolver};
 pub use snapshots::{ErrorSnapshots, solicitar_snapshots};
 
 use crate::error::{Campos, Error};

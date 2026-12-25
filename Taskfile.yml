@@ -25,6 +25,28 @@ tasks:
     cmds:
       - cargo test --workspace {{.CLI_ARGS}}
 
+  test:go:
+    desc: Cliente Go contra el gRPC con los casos dorados, como lo llamarán Ventas y Compras. Requiere Go y Docker
+    cmds:
+      - cargo test -p precios --test cliente_go -- --ignored --nocapture
+
+  cliente-go:gen:
+    desc: Regenera los stubs de cliente-go desde contratos/proto (buf y plugins locales, en contenedor)
+    dotenv: ["../plataforma/versions.env"]
+    vars:
+      # protoc-gen-go = versión de google.golang.org/protobuf en go.mod
+      PROTOC_GEN_GO: v1.36.12
+      PROTOC_GEN_GO_GRPC: v1.6.2
+    cmds:
+      - >-
+        docker run --rm -v "{{.ROOT_DIR}}:/src" -v sv-gomodcache:/go/pkg/mod -v sv-gobuildcache:/root/.cache/go-build
+        -v sv-gobin:/go/bin -w /src/cliente-go $SV_IMG_GO
+        sh -c "go install github.com/bufbuild/buf/cmd/buf@v$SV_BUF &&
+        go install google.golang.org/protobuf/cmd/protoc-gen-go@{{.PROTOC_GEN_GO}} &&
+        go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@{{.PROTOC_GEN_GO_GRPC}} &&
+        rm -rf pb && buf generate && cd ../contratos/proto &&
+        sha256sum sv/precios/v1/precios.proto > ../../cliente-go/pb/PROTO.sha256"
+
   cobertura:
     desc: Cobertura del workspace, mínimo 85 % de líneas (como la CI; PRE-NF5). Requiere cargo-llvm-cov y Docker
     cmds:
@@ -34,6 +56,34 @@ tasks:
     desc: Benchmark del motor (base de PRE-NF1); informe en target/criterion
     cmds:
       - cargo bench -p sv-calculo --bench calcular
+
+  rendimiento:
+    desc: "PRE-NF1: p95 de Cotizar por gRPC (50 líneas, 5 promociones) < 20 ms, como la CI. Sin otra carga en la PC"
+    cmds:
+      - cargo test --release -p precios --test rendimiento -- --ignored --nocapture
+
+  carga:
+    desc: "PRE-NF1: 1 000 cotizaciones/s durante 30 s contra el compose (k6), con el servicio limitado a 1 vCPU. Usa una empresa sintética y la borra al terminar"
+    dotenv: ["../plataforma/.env", "../plataforma/versions.env"]
+    vars:
+      TENANT: 00000000-0000-7000-8000-0000000ca49a
+      CONTENEDOR: sisventas-v2-precios-1
+      PSQL: docker exec -i sisventas-v2-postgres-1 psql -q -1 -v ON_ERROR_STOP=1 -U postgres -d precios
+    cmds:
+      # Restos de una corrida cortada
+      - sed 's/{TENANT}/{{.TENANT}}/g' carga/borrar.sql | {{.PSQL}}
+      - defer: sed 's/{TENANT}/{{.TENANT}}/g' carga/borrar.sql | {{.PSQL}}
+      - sed 's/{TENANT}/{{.TENANT}}/g' carga/datos.sql | {{.PSQL}}
+      # Reinicia: el servicio crea sus hilos al arrancar, según las CPU que ve. Con --cpus 0 docker no
+      # cambia nada: al final se devuelven todas.
+      - defer: docker update --cpus $(docker info -f '{{"{{.NCPU}}"}}') {{.CONTENEDOR}} && docker restart {{.CONTENEDOR}}
+      - docker update --cpus 1 {{.CONTENEDOR}} && docker restart {{.CONTENEDOR}}
+      - until [ "$(docker inspect -f '{{"{{.State.Health.Status}}"}}' {{.CONTENEDOR}})" = healthy ]; do sleep 1; done
+      - >-
+        docker run --rm --network sv-internal -v "{{.ROOT_DIR}}/carga:/carga:ro" -v "{{.ROOT_DIR}}/contratos/proto:/proto:ro"
+        -e SV_IDP_CLIENT_VENTAS_SECRET -e TASA -e DURACION -e TENANT={{.TENANT}} -e FECHA={{now | date "2006-01-02"}}
+        -e TOKEN_URL=http://keycloak:8080/realms/sisventas/protocol/openid-connect/token -e DESTINO=precios:9090
+        $SV_IMG_K6 run --quiet /carga/cotizar.js
 
   auditoria:
     desc: Vulnerabilidades en Cargo.lock (RustSec). Requiere cargo-audit

@@ -24,7 +24,7 @@ use tokio::time::sleep;
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
 
-use crate::{descuentos::Topes, listas::lima};
+use crate::{descuentos::Topes, listas::lima, metricas};
 
 const CANAL: &str = "precios_condiciones";
 /// Validez de lo guardado si no llega ningún aviso.
@@ -66,6 +66,16 @@ impl Condiciones {
             monto_icbper: self.monto_icbper,
             tasas: &self.empresa.tasas,
             promociones: &self.promociones,
+        }
+    }
+
+    /// Entrada del motor para una compra: sin promociones ni tope.
+    #[must_use]
+    pub fn contexto_de_compra(&self) -> Contexto<'_> {
+        Contexto {
+            tope_descuento_porcentaje: None,
+            promociones: &[],
+            ..self.contexto()
         }
     }
 }
@@ -161,7 +171,9 @@ impl CacheCondiciones {
         ahora: OffsetDateTime,
     ) -> Result<Arc<Empresa>, ErrorCaja> {
         let clave = tenant.uuid();
-        if let Some(e) = self.empresas.get(&clave).filter(|e| e.desde <= inicio) {
+        let guardada = self.empresas.get(&clave).filter(|e| e.desde <= inicio);
+        metricas::cache(guardada.is_some());
+        if let Some(e) = guardada {
             return Ok(e);
         }
         let desde = ahora.saturating_sub(VENCIDAS);

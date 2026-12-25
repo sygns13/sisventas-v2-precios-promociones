@@ -21,6 +21,7 @@ use crate::{
     MIGRACIONES,
     condiciones::CacheCondiciones,
     config::Config,
+    cotizacion::Cotizador,
     graphql,
     grpc::Motor,
     http, promociones,
@@ -96,6 +97,7 @@ impl Servicio {
     /// El de la primera parte que falló.
     pub async fn servir(self, cancelar: CancellationToken) -> Result<(), ErrorCaja> {
         let (http, grpc) = self.direcciones()?;
+        let condiciones = CacheCondiciones::nueva(self.app.clone());
         tracing::info!(%http, %grpc, "escuchando");
         let rutas = rutas(
             &self.app,
@@ -119,17 +121,11 @@ impl Servicio {
         });
         partes.spawn({
             let fin = cancelar.clone().cancelled_owned();
-            let motor = Motor::nuevo(self.app.clone());
-            async move {
-                Server::builder()
-                    .timeout(LIMITE_GRPC)
-                    .layer(CapaTraza::nueva("grpc"))
-                    .layer(CapaGrpc::nueva(self.verificador))
-                    .add_service(MotorPreciosServiceServer::new(motor))
-                    .serve_with_incoming_shutdown(TcpIncoming::from(self.grpc), fin)
-                    .await?;
-                Ok(())
-            }
+            let motor = Motor::nuevo(
+                self.app.clone(),
+                Cotizador::nuevo(self.app.clone(), self.remotos, condiciones.clone()),
+            );
+            async move { Ok(servir_grpc(self.grpc, self.verificador, motor, fin).await?) }
         });
         partes.spawn({
             let fin = cancelar.clone();
@@ -147,10 +143,9 @@ impl Servicio {
             }
         });
         partes.spawn({
-            // La usarán Cotizar (T7) y el simulador (T8).
-            let (cache, fin) = (CacheCondiciones::nueva(self.app.clone()), cancelar.clone());
+            let fin = cancelar.clone();
             async move {
-                cache.escuchar(self.avisos, fin).await;
+                condiciones.escuchar(self.avisos, fin).await;
                 Ok(())
             }
         });
@@ -208,6 +203,29 @@ impl Servicio {
         }
         resultado
     }
+}
+
+/// Sirve el gRPC interno hasta `fin`. Cada llamada termina al vencer el plazo del
+/// cliente (`grpc-timeout`) o [`LIMITE_GRPC`].
+///
+/// # Errors
+/// Los del transporte.
+pub async fn servir_grpc(
+    oyente: TcpListener,
+    v: Verificador,
+    motor: Motor,
+    fin: impl Future<Output = ()>,
+) -> Result<(), tonic::transport::Error> {
+    // Con un oyente propio, tonic ignora su `tcp_nodelay`: sin esto, en Linux cada
+    // respuesta espera unos 40 ms al ACK diferido del cliente.
+    let conexiones = TcpIncoming::from(oyente).with_nodelay(Some(true));
+    Server::builder()
+        .timeout(LIMITE_GRPC)
+        .layer(CapaTraza::nueva("grpc"))
+        .layer(CapaGrpc::nueva(v))
+        .add_service(MotorPreciosServiceServer::new(motor))
+        .serve_with_incoming_shutdown(conexiones, fin)
+        .await
 }
 
 /// Rutas HTTP: salud (sin token), REST y el subgrafo.

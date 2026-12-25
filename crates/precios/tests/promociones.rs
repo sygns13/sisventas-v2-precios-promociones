@@ -1077,3 +1077,62 @@ async fn seguridad_del_rest() {
     let r = llamada_http(&a.rutas, Method::PUT, ruta, &t, Some(json!({"topes": []}))).await;
     assert_eq!(r, Resultado::Prohibido);
 }
+
+/// R478: todas las de la empresa, con su estado y versión. `eventos` valida cada
+/// página contra el contrato.
+#[tokio::test]
+async fn snapshot_con_promociones() {
+    let a = app().await;
+    let ahora = OffsetDateTime::now_utc().replace_nanosecond(0).unwrap();
+    let antes = ahora - Duration::days(10);
+    let vigencia = |desde: OffsetDateTime, hasta: OffsetDateTime| {
+        datos(json!({"vigenteDesde": iso(desde), "vigenteHasta": iso(hasta)}))
+    };
+    let vencida = a
+        .crear_en(TENANT_A, antes, vigencia(antes, antes + Duration::days(1)))
+        .await;
+    let activa = a.creada(datos(json!({"nombre": "Activa"}))).await;
+    let manana = ahora + Duration::days(1);
+    let programada = a.creada(vigencia(manana, manana + Duration::days(1))).await;
+    let pausada = a
+        .creada(datos(json!({
+            "tipo": "COMBO", "todosEstablecimientos": false, "establecimientoIds": [NORTE],
+            "regla": {"productoBeneficiadoId": PAPEL, "requiereProductos": [CERVEZA], "requiereTodos": false},
+        })))
+        .await;
+    a.accion(&pausada, "pausar").await;
+    a.crear_en(TENANT_B, ahora, datos(json!({}))).await;
+    vaciar_outbox(&a.pool, TENANT_A).await;
+
+    let n = listas::solicitar_snapshots(&a.pool, &[TENANT_A]).await;
+    assert_eq!(n.unwrap(), 1);
+    let e = eventos(&a.pool, TENANT_A).await;
+    let [(tipo, d)] = e.as_slice() else {
+        panic!("{e:?}")
+    };
+    assert_eq!(tipo, "PreciosSnapshot");
+    let r: Vec<(&str, &str, i64)> = d["promociones"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| {
+            (
+                p["id"].as_str().unwrap(),
+                p["estado"].as_str().unwrap(),
+                p["version"].as_i64().unwrap(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        r,
+        [
+            (vencida.to_string().as_str(), "VENCIDA", 1),
+            (activa.as_str(), "ACTIVA", 1),
+            (programada.as_str(), "PROGRAMADA", 1),
+            (pausada.as_str(), "PAUSADA", 2),
+        ]
+    );
+    let p = &d["promociones"][3];
+    assert_eq!(p["establecimientoIds"], json!([NORTE]));
+    assert_eq!(p["regla"]["requiereProductos"], json!([CERVEZA]));
+}

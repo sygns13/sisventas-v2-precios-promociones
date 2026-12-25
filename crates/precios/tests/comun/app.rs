@@ -9,8 +9,11 @@ use axum::{
 };
 use http::{HeaderMap, Request, StatusCode, header};
 use precios::{
+    condiciones::CacheCondiciones,
+    cotizacion::Cotizador,
+    grpc::Motor,
     replicas::{Catalogo, Organizacion},
-    servicio::rutas,
+    servicio::{rutas, servir_grpc},
 };
 use serde_json::Value;
 use sqlx::PgPool;
@@ -19,6 +22,7 @@ use sv_plataforma::{
     tenant::TenantId,
     testkit::{Bd, IdpFalso, TENANT_A, TENANT_B},
 };
+use tokio::net::TcpListener;
 use tower::ServiceExt as _;
 use uuid::{Uuid, uuid};
 
@@ -42,6 +46,8 @@ pub struct App {
     pub pool: PgPool,
     pub idp: IdpFalso,
     pub catalogo: CatalogoFalso,
+    url_catalogo: String,
+    verificador: Verificador,
     bd: Bd,
 }
 
@@ -72,15 +78,43 @@ pub async fn app_con(catalogo: CatalogoFalso, url: &str) -> App {
         .await
         .unwrap();
     App {
-        rutas: rutas(&pool, v, Arc::new(remotos(url).await), vec![]),
+        rutas: rutas(&pool, v.clone(), Arc::new(remotos(url).await), vec![]),
         pool,
         idp,
         catalogo,
+        url_catalogo: url.to_owned(),
+        verificador: v,
         bd,
     }
 }
 
 impl App {
+    /// Sirve el gRPC como en producción; devuelve la URL. La caché no escucha
+    /// avisos: vence sola.
+    pub async fn grpc(&self) -> String {
+        let oyente = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", oyente.local_addr().unwrap());
+        let cotizador = Cotizador::nuevo(
+            self.pool.clone(),
+            Arc::new(remotos(&self.url_catalogo).await),
+            CacheCondiciones::nueva(self.pool.clone()),
+        );
+        tokio::spawn(servir_grpc(
+            oyente,
+            self.verificador.clone(),
+            Motor::nuevo(self.pool.clone(), cotizador),
+            std::future::pending(),
+        ));
+        url
+    }
+
+    /// Conexión del rol owner.
+    pub async fn owner(&self) -> PgPool {
+        sv_plataforma::datos::abrir(&self.bd.owner, 1)
+            .await
+            .unwrap()
+    }
+
     /// Pool de una conexión para `CacheCondiciones::escuchar`.
     pub async fn pool_de_avisos(&self) -> PgPool {
         sv_plataforma::datos::abrir(&self.bd.app, 1).await.unwrap()

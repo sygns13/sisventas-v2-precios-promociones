@@ -7,6 +7,7 @@
 //! - [`promociones`]: promociones, su vigencia y sus eventos (H-PRE-02).
 //! - [`descuentos`]: topes del descuento manual por rol (PRE-R6).
 //! - [`condiciones`]: lo que el motor necesita además del precio, en caché.
+//! - [`cotizacion`]: cálculo de un documento con los datos de la empresa (H-PRE-03).
 //! - [`http`]: comandos REST.
 //! - [`grpc`]: `sv.precios.v1.MotorPreciosService`, para Ventas y Compras.
 //! - [`graphql`]: subgrafo de lectura.
@@ -14,12 +15,14 @@
 
 pub mod condiciones;
 pub mod config;
+pub mod cotizacion;
 pub mod descuentos;
 pub mod error;
 pub mod graphql;
 pub mod grpc;
 pub mod http;
 pub mod listas;
+mod metricas;
 pub mod promociones;
 pub mod proto;
 pub mod remotos;

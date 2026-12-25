@@ -277,18 +277,27 @@ macro_rules! select_promocion {
                     p.vigente_hasta, p.pausada, p.todos_establecimientos, p.publicada, p.version,
                     ARRAY(SELECT e.establecimiento_id FROM promocion_establecimientos e
                            WHERE e.promocion_id = p.id ORDER BY 1) AS establecimiento_ids
-               FROM promociones p WHERE p.id = $1 ",
+               FROM promociones p ",
             $resto
         )
     };
 }
 
 async fn leer(tx: &mut TxTenant, id: Uuid) -> Result<Fila, Error> {
-    sqlx::query_as(select_promocion!(""))
+    sqlx::query_as(select_promocion!("WHERE p.id = $1"))
         .bind(id)
         .fetch_optional(&mut **tx)
         .await?
         .ok_or(Error::NoEncontrado)
+}
+
+/// Todas las de la empresa, con su estado en este momento.
+pub(crate) async fn todas(tx: &mut TxTenant) -> Result<Vec<Promocion>, sqlx::Error> {
+    let ahora = Reloj::Base.ahora(tx).await?;
+    let filas: Vec<Fila> = sqlx::query_as(select_promocion!("ORDER BY p.id"))
+        .fetch_all(&mut **tx)
+        .await?;
+    Ok(filas.into_iter().map(|f| f.vista(ahora)).collect())
 }
 
 /// Lee la promoción para cambiarla, comprueba la versión y la pone al día: si
@@ -299,7 +308,7 @@ async fn bloquear(
     version: Option<i32>,
     reloj: Reloj,
 ) -> Result<(Fila, OffsetDateTime), Error> {
-    let f: Fila = sqlx::query_as(select_promocion!("FOR UPDATE OF p"))
+    let f: Fila = sqlx::query_as(select_promocion!("WHERE p.id = $1 FOR UPDATE OF p"))
         .bind(id)
         .fetch_optional(&mut **tx)
         .await?

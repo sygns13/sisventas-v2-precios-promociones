@@ -19,13 +19,14 @@ use super::{
     items::{Precio, texto},
     select_lista,
 };
+use crate::promociones::{self, Promocion};
 
 const EVENTO: &str = "pe.sisventas.precios.PreciosSnapshot.v1";
 /// Ítems por página (contrato): unos 250 KB.
 const MAX_ITEMS: i64 = 1000;
-/// Bytes de listas por página. Con los ítems y el sobre queda bajo el límite
-/// de mensaje de NATS (1 MB).
-const MAX_BYTES_LISTAS: usize = 500 << 10;
+/// Bytes de listas y promociones por página. Con los ítems y el sobre queda bajo
+/// el límite de mensaje de NATS (1 MB).
+const MAX_BYTES: usize = 500 << 10;
 
 /// Fallo de [`solicitar_snapshots`].
 #[derive(Debug, thiserror::Error)]
@@ -44,8 +45,16 @@ struct Pagina {
     snapshot_id: Uuid,
     pagina: i64,
     total_paginas: i64,
-    listas: Vec<ListaPrecios>,
+    #[serde(flatten)]
+    grupo: Grupo,
     items: Vec<Precio>,
+}
+
+/// Lo que no son ítems de una página.
+#[derive(Debug, Default, PartialEq, Eq, Serialize)]
+struct Grupo {
+    listas: Vec<ListaPrecios>,
+    promociones: Vec<Promocion>,
 }
 
 /// Encola las páginas de cada empresa; vacío = todas. Cada empresa va en su
@@ -88,8 +97,8 @@ async fn snapshot(pool: &PgPool, tenant: TenantId) -> Result<i64, ErrorCaja> {
     let items: i64 = sqlx::query_scalar("SELECT count(*) FROM items_lista")
         .fetch_one(&mut *tx)
         .await?;
-    let mut grupos = agrupar(listas)?;
-    // La última página de listas lleva también los primeros ítems.
+    let mut grupos = agrupar(listas, promociones::todas(&mut tx).await?)?;
+    // El último grupo va con los primeros ítems.
     let mut ultimas = grupos.pop().unwrap_or_default();
     let previas = i64::try_from(grupos.len())?;
     let total = previas + ((items + MAX_ITEMS - 1) / MAX_ITEMS).max(1);
@@ -97,7 +106,7 @@ async fn snapshot(pool: &PgPool, tenant: TenantId) -> Result<i64, ErrorCaja> {
     let mut desde = Uuid::nil();
     let mut grupos = grupos.into_iter();
     for pagina in 1..=total {
-        let (listas, items) = match grupos.next() {
+        let (grupo, items) = match grupos.next() {
             Some(g) => (g, vec![]),
             None => (
                 mem::take(&mut ultimas),
@@ -108,7 +117,7 @@ async fn snapshot(pool: &PgPool, tenant: TenantId) -> Result<i64, ErrorCaja> {
             snapshot_id,
             pagina,
             total_paginas: total,
-            listas,
+            grupo,
             items,
         };
         encolar(
@@ -121,18 +130,27 @@ async fn snapshot(pool: &PgPool, tenant: TenantId) -> Result<i64, ErrorCaja> {
     Ok(total)
 }
 
-/// Reparte las listas en grupos de hasta [`MAX_BYTES_LISTAS`].
-fn agrupar(listas: Vec<ListaPrecios>) -> Result<Vec<Vec<ListaPrecios>>, serde_json::Error> {
+/// Reparte las listas y luego las promociones en grupos de hasta [`MAX_BYTES`].
+fn agrupar(
+    listas: Vec<ListaPrecios>,
+    promociones: Vec<Promocion>,
+) -> Result<Vec<Grupo>, serde_json::Error> {
     let mut grupos = vec![];
-    let (mut grupo, mut bytes) = (vec![], 0_usize);
-    for l in listas {
-        let n = serde_json::to_vec(&l)?.len();
-        if !grupo.is_empty() && bytes.saturating_add(n) > MAX_BYTES_LISTAS {
-            grupos.push(mem::take(&mut grupo));
+    let (mut grupo, mut bytes) = (Grupo::default(), 0_usize);
+    let mut reservar = |grupo: &mut Grupo, n: usize| {
+        if bytes > 0 && bytes.saturating_add(n) > MAX_BYTES {
+            grupos.push(mem::take(grupo));
             bytes = 0;
         }
         bytes = bytes.saturating_add(n);
-        grupo.push(l);
+    };
+    for l in listas {
+        reservar(&mut grupo, serde_json::to_vec(&l)?.len());
+        grupo.listas.push(l);
+    }
+    for p in promociones {
+        reservar(&mut grupo, serde_json::to_vec(&p)?.len());
+        grupo.promociones.push(p);
     }
     grupos.push(grupo);
     Ok(grupos)
@@ -176,7 +194,7 @@ mod pruebas {
     use super::*;
 
     #[test]
-    fn grupos_de_listas() {
+    fn grupos() {
         let lista = |n: usize| ListaPrecios {
             id: Uuid::now_v7(),
             nombre: "L".into(),
@@ -191,13 +209,38 @@ mod pruebas {
             activo: true,
             version: 1,
         };
-        // Sin listas hay un grupo vacío: la página única del contrato.
-        assert_eq!(agrupar(vec![]).unwrap(), vec![vec![]]);
+        let promocion = |n: usize| Promocion {
+            id: Uuid::now_v7(),
+            nombre: "P".into(),
+            tipo: "PRODUCTO".into(),
+            regla: serde_json::json!({"productoIds": vec![Uuid::nil(); n]}),
+            beneficio: promociones::Beneficio {
+                tipo: "PORCENTAJE".into(),
+                valor: "5".into(),
+            },
+            vigente_desde: time::OffsetDateTime::UNIX_EPOCH,
+            vigente_hasta: time::OffsetDateTime::UNIX_EPOCH,
+            todos_establecimientos: true,
+            establecimiento_ids: vec![],
+            estado: promociones::Estado::Vencida,
+            version: 1,
+        };
+        let tamanos = |g: Vec<Grupo>| -> Vec<(usize, usize)> {
+            g.iter()
+                .map(|g| (g.listas.len(), g.promociones.len()))
+                .collect()
+        };
+        // Sin nada hay un grupo vacío: la página única del contrato.
+        assert_eq!(agrupar(vec![], vec![]).unwrap(), vec![Grupo::default()]);
         // ~39 KB por cada mil establecimientos.
-        let g = agrupar((0..20).map(|_| lista(1000)).collect()).unwrap();
-        assert_eq!(g.iter().map(Vec::len).collect::<Vec<_>>(), [13, 7]);
+        let g = agrupar((0..20).map(|_| lista(1000)).collect(), vec![]).unwrap();
+        assert_eq!(tamanos(g), [(13, 0), (7, 0)]);
         // Una lista enorme va sola, sin grupos vacíos antes.
-        let g = agrupar(vec![lista(20_000), lista(1)]).unwrap();
-        assert_eq!(g.iter().map(Vec::len).collect::<Vec<_>>(), [1, 1]);
+        let g = agrupar(vec![lista(20_000), lista(1)], vec![]).unwrap();
+        assert_eq!(tamanos(g), [(1, 0), (1, 0)]);
+        // Las promociones llenan lo que dejan las listas.
+        let l = (0..7).map(|_| lista(1000)).collect();
+        let g = agrupar(l, (0..20).map(|_| promocion(1000)).collect()).unwrap();
+        assert_eq!(tamanos(g), [(7, 6), (0, 13), (0, 1)]);
     }
 }

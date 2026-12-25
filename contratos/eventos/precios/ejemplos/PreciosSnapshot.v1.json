@@ -39,6 +39,27 @@
         "incluyeImpuesto": true,
         "version": 2
       }
+    ],
+    "promociones": [
+      {
+        "id": "01938f00-0000-7000-8000-000000110001",
+        "nombre": "Papel por volumen",
+        "tipo": "VOLUMEN",
+        "regla": {
+          "productoId": "01938f00-0000-7000-8000-0000000d0001",
+          "cantidadMinimaBase": "10"
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "5"
+        },
+        "vigenteDesde": "2026-12-01T05:00:00Z",
+        "vigenteHasta": "2027-01-01T05:00:00Z",
+        "todosEstablecimientos": true,
+        "establecimientoIds": [],
+        "estado": "ACTIVA",
+        "version": 2
+      }
     ]
   }
 }
