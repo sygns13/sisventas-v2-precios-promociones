@@ -3,8 +3,15 @@
 
 mod comun;
 
-use std::{collections::BTreeSet, sync::Arc, time::Duration};
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
+use async_graphql::{
+    Positioned, SDLExportOptions,
+    parser::{
+        parse_schema,
+        types::{InputValueDefinition, TypeKind, TypeSystemDefinition},
+    },
+};
 use axum::{
     Router,
     body::{Body, to_bytes},
@@ -17,9 +24,11 @@ use comun::{
 };
 use http::{Request, StatusCode, header};
 use precios::{
+    condiciones::CacheCondiciones,
     config::Config,
     descuentos, graphql,
     listas::{self, Autor},
+    promociones,
     proto::{
         catalogo::{
             self,
@@ -74,7 +83,9 @@ async fn app(bd: &Bd, idp: &IdpFalso) -> Router {
         .await
         .unwrap();
     let remotos = Arc::new(comun::catalogo::remotos("http://127.0.0.1:1").await);
-    rutas(&bd.pool_app().await, v, remotos, Vec::new())
+    let pool = bd.pool_app().await;
+    let condiciones = CacheCondiciones::nueva(pool.clone());
+    rutas(&pool, v, remotos, condiciones, Vec::new())
 }
 
 #[tokio::test]
@@ -149,40 +160,69 @@ async fn politica_de_descuento_por_empresa() {
     assert_eq!(v["errors"][0]["extensions"]["code"], "INTERNAL");
 }
 
-/// Tipos y campos del SDL servido, sin los de federación.
-fn campos(sdl: &str) -> BTreeSet<String> {
-    let mut tipo = String::new();
-    let mut r = BTreeSet::new();
-    for l in sdl.lines() {
-        let l = l.trim();
-        if let Some(resto) = l
-            .strip_prefix("type ")
-            .or_else(|| l.strip_prefix("extend type "))
-        {
-            tipo = resto.split(' ').next().unwrap().to_owned();
-        } else if l == "}" {
-            tipo.clear();
-        } else if !tipo.is_empty()
-            && !tipo.starts_with('_')
-            && !l.starts_with(['"', '_'])
-            && l.contains(':')
-        {
-            r.insert(format!("{tipo}.{l}"));
+/// Tipos, campos con sus argumentos y valores del SDL, sin los de federación ni
+/// las descripciones.
+fn definiciones(sdl: &str) -> BTreeMap<String, Vec<String>> {
+    let doc = parse_schema(sdl).unwrap();
+    let entradas = |v: &[Positioned<InputValueDefinition>]| {
+        let mut r: Vec<String> = v
+            .iter()
+            .map(|a| {
+                let defecto = a.node.default_value.as_ref();
+                let defecto = defecto
+                    .map(|d| format!(" = {}", d.node))
+                    .unwrap_or_default();
+                format!("{}: {}{defecto}", a.node.name.node, a.node.ty.node)
+            })
+            .collect();
+        r.sort();
+        r
+    };
+    let mut tipos = BTreeMap::new();
+    for d in doc.definitions {
+        let TypeSystemDefinition::Type(t) = d else {
+            continue;
+        };
+        let mut campos = match &t.node.kind {
+            TypeKind::Object(o) => o
+                .fields
+                .iter()
+                .map(|f| {
+                    let args = entradas(&f.node.arguments).join(", ");
+                    format!("{}({args}): {}", f.node.name.node, f.node.ty.node)
+                })
+                .collect(),
+            TypeKind::Enum(e) => e
+                .values
+                .iter()
+                .map(|v| v.node.value.node.to_string())
+                .collect(),
+            TypeKind::InputObject(o) => entradas(&o.fields),
+            _ => vec![],
+        };
+        campos.retain(|c| !c.starts_with('_'));
+        campos.sort();
+        for k in &t.node.directives {
+            if k.node.name.node == "key" {
+                campos.push("@key".into());
+            }
         }
+        tipos.insert(t.node.name.node.to_string(), campos);
     }
-    r
+    tipos.retain(|t, _| !t.starts_with('_'));
+    tipos
 }
 
-/// Lo que sirve el subgrafo está en el contrato, con el mismo tipo.
-#[tokio::test]
-async fn subgrafo_igual_al_contrato() {
-    let bd = bd().await;
-    let servido = campos(&graphql::esquema(bd.pool_app().await).sdl());
-    let contrato = campos(
+/// Lo que sirve el subgrafo es el contrato, ni más ni menos.
+#[test]
+fn subgrafo_igual_al_contrato() {
+    let opciones = SDLExportOptions::new().federation();
+    let servido = definiciones(&graphql::esquema().sdl_with_options(opciones));
+    let contrato = definiciones(
         &std::fs::read_to_string(comun::contratos().join("graphql/precios.graphql")).unwrap(),
     );
-    assert_eq!(servido.len(), 3, "{servido:?}");
-    assert!(servido.is_subset(&contrato), "{servido:?}");
+    assert!(contrato.len() >= 20, "{contrato:?}");
+    assert_eq!(servido, contrato);
 }
 
 fn entorno(bd: &Bd, idp: &IdpFalso, nats: &Nats) -> Config {
@@ -249,6 +289,7 @@ async fn servicio_completo() {
     let grpc = format!("http://{grpc}");
     seguridad_grpc(&idp, &grpc).await;
     cambios_en_la_cache(&pool, &idp, &grpc).await;
+    promocion_nueva_en_el_subgrafo(&pool, &idp, &format!("http://{http}/graphql")).await;
 
     parar.cancel();
     let r = tokio::time::timeout(Duration::from_secs(15), tarea)
@@ -284,6 +325,41 @@ async fn cambios_en_la_cache(pool: &sqlx::PgPool, idp: &IdpFalso, url: &str) {
         .unwrap();
     hasta("tope nuevo en la caché", || async {
         c.cotizar(v.clone()).await.is_ok()
+    })
+    .await;
+}
+
+/// El subgrafo comparte esa caché: una promoción nueva se ve sin esperar.
+async fn promocion_nueva_en_el_subgrafo(pool: &sqlx::PgPool, idp: &IdpFalso, url: &str) {
+    let consulta = json!({
+        "query": "query($r: [_Any!]!) { _entities(representations: $r) { ... on Producto { promocionVigente { nombre } } } }",
+        "variables": {"r": [{"__typename": "Producto", "id": PAPEL}]},
+    });
+    let token = idp.firmar(&idp.usuario(TENANT_A, &["vendedor"]));
+    let http = reqwest::Client::new();
+    let vigente = || async {
+        let r = http.post(url).bearer_auth(&token).json(&consulta).send();
+        let v: Value = r.await.unwrap().json().await.unwrap();
+        assert_eq!(v.get("errors"), None, "{v}");
+        v["data"]["_entities"][0]["promocionVigente"]["nombre"].clone()
+    };
+    assert_eq!(vigente().await, Value::Null);
+    let p = json!({
+        "nombre": "Nueva", "tipo": "PRODUCTO", "regla": {"productoIds": [PAPEL]},
+        "beneficio": {"tipo": "PORCENTAJE", "valor": "5"},
+        "vigenteDesde": "2026-01-01T00:00:00Z", "vigenteHasta": "2090-01-01T00:00:00Z",
+    });
+    let autor = Autor {
+        tenant: TenantId::try_from(TENANT_A).unwrap(),
+        sub: "ana".into(),
+    };
+    let r = comun::catalogo::remotos("http://127.0.0.1:1").await;
+    let p = serde_json::from_value(p).unwrap();
+    promociones::crear(pool, &r, &autor, p, promociones::Reloj::Base)
+        .await
+        .unwrap();
+    hasta("promoción nueva en el subgrafo", || async {
+        vigente().await == "Nueva"
     })
     .await;
 }

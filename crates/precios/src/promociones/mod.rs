@@ -7,6 +7,8 @@
 mod regla;
 mod vigencia;
 
+use std::cmp::Reverse;
+
 use rust_decimal::Decimal;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -14,6 +16,7 @@ use sqlx::{PgPool, types::Json};
 use sv_plataforma::{
     datos::TxTenant,
     eventos::{EventoNuevo, SobreInvalido, encolar},
+    tenant::TenantId,
 };
 use time::{OffsetDateTime, UtcOffset, serde::rfc3339};
 use uuid::Uuid;
@@ -51,6 +54,16 @@ pub struct Promocion {
     pub establecimiento_ids: Vec<Uuid>,
     pub estado: Estado,
     pub version: i32,
+}
+
+impl Promocion {
+    /// Productos, categorías o marcas que reciben el beneficio.
+    #[must_use]
+    pub fn beneficiados(&self) -> Vec<Uuid> {
+        serde_json::from_value(json!({"tipo": self.tipo, "regla": self.regla}))
+            .map(|r: Regla| r.beneficiados())
+            .unwrap_or_default()
+    }
 }
 
 /// Descuento que otorga.
@@ -296,6 +309,41 @@ pub(crate) async fn todas(tx: &mut TxTenant) -> Result<Vec<Promocion>, sqlx::Err
     let ahora = Reloj::Base.ahora(tx).await?;
     let filas: Vec<Fila> = sqlx::query_as(select_promocion!("ORDER BY p.id"))
         .fetch_all(&mut **tx)
+        .await?;
+    Ok(filas.into_iter().map(|f| f.vista(ahora)).collect())
+}
+
+/// Las de la empresa, con su estado en este momento: primero las que terminan
+/// más tarde. `estado` sin valor = todas.
+///
+/// # Errors
+/// Los de la base.
+pub async fn listar(
+    pool: &PgPool,
+    tenant: TenantId,
+    estado: Option<Estado>,
+) -> Result<Vec<Promocion>, sqlx::Error> {
+    let mut tx = TxTenant::iniciar(pool, tenant).await?;
+    let mut r = todas(&mut tx).await?;
+    r.retain(|p| estado.is_none_or(|e| p.estado == e));
+    r.sort_by_key(|p| Reverse((p.vigente_hasta, p.id)));
+    Ok(r)
+}
+
+/// Las pedidas que existen, con su estado en este momento.
+///
+/// # Errors
+/// Los de la base.
+pub async fn por_ids(
+    pool: &PgPool,
+    tenant: TenantId,
+    ids: &[Uuid],
+) -> Result<Vec<Promocion>, sqlx::Error> {
+    let mut tx = TxTenant::iniciar(pool, tenant).await?;
+    let ahora = Reloj::Base.ahora(&mut tx).await?;
+    let filas: Vec<Fila> = sqlx::query_as(select_promocion!("WHERE p.id = ANY($1)"))
+        .bind(ids)
+        .fetch_all(&mut *tx)
         .await?;
     Ok(filas.into_iter().map(|f| f.vista(ahora)).collect())
 }

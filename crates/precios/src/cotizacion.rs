@@ -47,8 +47,9 @@ pub struct LineaPedida {
 /// Venta por cotizar.
 #[derive(Clone, Debug)]
 pub struct Venta {
-    /// Donde se emite.
-    pub establecimiento: Uuid,
+    /// Donde se emite. `None` = la lista predeterminada y las promociones de
+    /// todos los establecimientos.
+    pub establecimiento: Option<Uuid>,
     /// Fecha de emisión.
     pub fecha: Date,
     /// Lista pedida; `None` = la que corresponda (H-PRE-01).
@@ -78,6 +79,22 @@ pub enum Codigo {
     Motor(CodigoError),
     /// De los datos de la empresa.
     Servicio(CodigoServicio),
+}
+
+impl Codigo {
+    /// Nombre en el contrato.
+    #[must_use]
+    pub fn nombre(self) -> String {
+        nombre(self)
+    }
+}
+
+/// Nombre de un código en el contrato: el mismo de su JSON.
+pub(crate) fn nombre(codigo: impl Serialize) -> String {
+    match serde_json::to_value(codigo) {
+        Ok(serde_json::Value::String(s)) => s,
+        _ => String::new(),
+    }
 }
 
 /// Errores de una línea que el motor no ve.
@@ -115,9 +132,9 @@ impl From<sqlx::Error> for Fallo {
 /// Calcula documentos. Clonarla comparte la caché.
 #[derive(Clone)]
 pub struct Cotizador {
-    pool: PgPool,
-    catalogo: Arc<Remotos>,
-    condiciones: CacheCondiciones,
+    pub(crate) pool: PgPool,
+    pub(crate) catalogo: Arc<Remotos>,
+    pub(crate) condiciones: CacheCondiciones,
 }
 
 /// Producto y unidad de una línea en la réplica.
@@ -181,6 +198,74 @@ impl Fila {
     }
 }
 
+/// Lo que determina los impuestos de una unidad.
+#[derive(Clone, Debug, sqlx::FromRow)]
+#[allow(missing_docs)]
+pub struct Fiscal {
+    pub factor: Decimal,
+    pub afectacion_igv: String,
+    pub codigo_tasa: Option<String>,
+    pub isc: Option<Json<Isc>>,
+}
+
+/// Valor unitario sin impuestos y precio unitario con ISC e IGV, sin ICBPER ni
+/// descuentos. `precio` está en la base de su lista.
+///
+/// # Errors
+/// El código del motor.
+pub fn unitarios(
+    condiciones: &Condiciones,
+    precio: PrecioLista,
+    f: Fiscal,
+) -> Result<(Decimal, Decimal), CodigoError> {
+    let linea = Linea {
+        linea_id: String::new(),
+        producto_id: String::new(),
+        categoria_id: None,
+        marca_id: None,
+        cantidad: Decimal::ONE,
+        factor: f.factor,
+        precio,
+        precio_manual: None,
+        descuento_manual: None,
+        afectacion_igv: f.afectacion_igv,
+        codigo_tasa: f.codigo_tasa,
+        isc: f.isc.map(|i| i.0),
+        icbper: false,
+    };
+    match calcular(&condiciones.contexto_sin_descuentos(), &[linea]) {
+        Ok(d) => d
+            .lineas
+            .first()
+            .map(|l| (l.valor_unitario, l.precio_unitario))
+            .ok_or(CodigoError::SinPrecio),
+        Err(r) => Err(r
+            .errores
+            .first()
+            .map_or(CodigoError::SinPrecio, |e| e.codigo)),
+    }
+}
+
+/// Otro producto del pedido, para las promociones que lo exigen. No suma ni
+/// puede fallar: sin impuestos y con precio cero.
+fn acompanante(producto: Uuid) -> Linea {
+    Linea {
+        linea_id: producto.to_string(),
+        producto_id: producto.to_string(),
+        categoria_id: None,
+        marca_id: None,
+        cantidad: Decimal::ONE,
+        factor: Decimal::ONE,
+        precio: sin_lista(false, None),
+        precio_manual: Some(Decimal::ZERO),
+        descuento_manual: None,
+        afectacion_igv: "30".into(),
+        codigo_tasa: None,
+        isc: None,
+        icbper: false,
+    }
+}
+
 type Resultados = Vec<Result<Linea, (String, CodigoServicio)>>;
 
 impl Cotizador {
@@ -199,12 +284,24 @@ impl Cotizador {
     /// # Errors
     /// [`Fallo`].
     pub async fn cotizar(&self, tenant: TenantId, v: Venta) -> Result<Documento, Fallo> {
+        Ok(self.vender(tenant, v, &[]).await?.0)
+    }
+
+    /// Como [`Self::cotizar`], con las líneas que recibió el motor. `otros` son
+    /// productos del pedido que solo cuentan para las promociones: van al final,
+    /// con importe cero.
+    pub(crate) async fn vender(
+        &self,
+        tenant: TenantId,
+        v: Venta,
+        otros: &[Uuid],
+    ) -> Result<(Documento, Vec<Linea>), Fallo> {
         let (mut tx, filas, ahora) = self
             .replica(tenant, v.lineas.iter().map(|(l, _)| l))
             .await?;
         let unidades: Vec<Uuid> = v.lineas.iter().map(|(l, _)| l.unidad).collect();
         let consulta = listas::Consulta {
-            establecimiento: Some(v.establecimiento),
+            establecimiento: v.establecimiento,
             fecha: v.fecha,
             lista: v.lista,
         };
@@ -221,7 +318,7 @@ impl Cotizador {
         // Antes de la caché, que puede necesitar otra conexión.
         tx.revertir().await?;
         let consulta = condiciones::Consulta {
-            establecimiento: Some(v.establecimiento),
+            establecimiento: v.establecimiento,
             fecha: v.fecha,
             roles: &v.roles,
         };
@@ -244,6 +341,7 @@ impl Cotizador {
                 f.linea(l, true, precio)
                     .map_err(|c| (l.linea_id.clone(), c))
             })
+            .chain(otros.iter().map(|p| Ok(acompanante(*p))))
             .collect();
         terminar(condiciones, lineas, Condiciones::contexto).await
     }
@@ -278,7 +376,8 @@ impl Cotizador {
                     .map_err(|c| (l.linea_id.clone(), c))
             })
             .collect();
-        terminar(condiciones, lineas, Condiciones::contexto_de_compra).await
+        let r = terminar(condiciones, lineas, Condiciones::contexto_sin_descuentos).await;
+        Ok(r?.0)
     }
 
     /// Una fila por línea y la hora de la base. Los productos o unidades que
@@ -359,7 +458,7 @@ async fn terminar(
     condiciones: Condiciones,
     lineas: Resultados,
     contexto: impl for<'a> Fn(&'a Condiciones) -> Contexto<'a> + Send + 'static,
-) -> Result<Documento, Fallo> {
+) -> Result<(Documento, Vec<Linea>), Fallo> {
     if es_largo(lineas.len(), contexto(&condiciones).promociones) {
         return spawn_blocking(move || evaluar(&contexto(&condiciones), lineas))
             .await
@@ -368,7 +467,7 @@ async fn terminar(
     evaluar(&contexto(&condiciones), lineas)
 }
 
-fn evaluar(ctx: &Contexto<'_>, lineas: Resultados) -> Result<Documento, Fallo> {
+fn evaluar(ctx: &Contexto<'_>, lineas: Resultados) -> Result<(Documento, Vec<Linea>), Fallo> {
     let orden: Vec<String> = lineas
         .iter()
         .map(|r| match r {
@@ -388,7 +487,7 @@ fn evaluar(ctx: &Contexto<'_>, lineas: Resultados) -> Result<Documento, Fallo> {
     }
     // Aunque ya haya errores: se informan todos juntos.
     match calcular(ctx, &validas) {
-        Ok(d) if errores.is_empty() => return Ok(d),
+        Ok(d) if errores.is_empty() => return Ok((d, validas)),
         Ok(_) => {}
         Err(r) => errores.extend(
             r.errores

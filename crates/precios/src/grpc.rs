@@ -4,7 +4,6 @@ use std::collections::HashSet;
 
 use prost::Message;
 use rust_decimal::Decimal;
-use serde::Serialize;
 use sqlx::PgPool;
 use sv_calculo::{DescuentoManual, Documento, LineaCalculada, Totales};
 use sv_plataforma::{
@@ -17,7 +16,7 @@ use tracing::Instrument as _;
 use uuid::Uuid;
 
 use crate::{
-    cotizacion::{Codigo, CodigoServicio, Compra, Cotizador, Fallo, LineaPedida, Venta},
+    cotizacion::{Codigo, CodigoServicio, Compra, Cotizador, Fallo, LineaPedida, Venta, nombre},
     listas::{ErrorSnapshots, decimal, solicitar_snapshots},
     metricas::Medida,
     proto::precios::{
@@ -170,7 +169,7 @@ fn venta(r: CotizarRequest) -> Result<Venta, Status> {
         roles.push(previo);
     }
     Ok(Venta {
-        establecimiento: uuid("establecimiento_id", &r.establecimiento_id)?,
+        establecimiento: Some(uuid("establecimiento_id", &r.establecimiento_id)?),
         fecha: fecha(&r.fecha)?,
         lista: if r.lista_id.is_empty() {
             None
@@ -214,14 +213,6 @@ fn compra(r: CalcularImpuestosRequest) -> Result<Compra, Status> {
 /// Con signo: OpenTelemetry guarda los enteros sin signo como texto.
 fn cuenta<T>(lineas: &[T]) -> i64 {
     i64::try_from(lineas.len()).unwrap_or(i64::MAX)
-}
-
-/// Nombre de un código en el contrato: el mismo de su JSON.
-fn nombre(codigo: impl Serialize) -> String {
-    match serde_json::to_value(codigo) {
-        Ok(serde_json::Value::String(s)) => s,
-        _ => String::new(),
-    }
 }
 
 fn respuesta(d: Documento) -> (Vec<pb::LineaCalculada>, pb::Totales) {
@@ -314,7 +305,7 @@ impl From<Fallo> for Status {
                 .into_iter()
                 .map(|(linea_id, c)| pb::ErrorLinea {
                     linea_id,
-                    codigo: nombre(c),
+                    codigo: c.nombre(),
                 })
                 .collect(),
         };

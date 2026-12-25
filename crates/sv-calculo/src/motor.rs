@@ -9,7 +9,7 @@ use crate::{
         Isc, Linea, LineaCalculada, OrigenDescuento, PrecioLista, Promocion, Rechazo,
         RedondeoDerivado, Tasa, Totales,
     },
-    promociones::{alcanza, cumplidas},
+    promociones::{Destino, alcanza, cumplidas},
     redondeo::{Res, entre, mas, menos, monto, por, porcentaje, truncado, unitario},
 };
 
@@ -121,6 +121,14 @@ impl PrecioLista {
             (None, None) => Err(CodigoError::SinPrecio),
         }
     }
+
+    /// Precio × cantidad a 2 decimales, en la base de la lista y sin descuento.
+    ///
+    /// # Errors
+    /// Los de [`Self::precio`].
+    pub fn importe(&self, factor: Decimal, cantidad: Decimal) -> Result<Decimal, CodigoError> {
+        Ok(monto(por(self.precio(factor)?, cantidad)?))
+    }
 }
 
 /// Paso 1: el precio manual o el de la lista.
@@ -170,7 +178,10 @@ fn mayor_descuento<'p>(
         origen: OrigenDescuento::Ninguno,
         promocion: None,
     };
-    for p in promociones.iter().filter(|p| alcanza(&p.regla, l)) {
+    for p in promociones
+        .iter()
+        .filter(|p| alcanza(&p.regla, Destino::from(l)))
+    {
         let importe = match p.beneficio {
             Beneficio::Porcentaje(v) => porcentaje(bruto, v)?,
             Beneficio::MontoUnitario(v) => por(v, unidades_base)?,

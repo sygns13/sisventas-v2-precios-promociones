@@ -1,4 +1,5 @@
-//! REST de listas, promociones y política de descuento (`contratos/openapi/precios.v1.yaml`, design §3.2).
+//! REST de listas, promociones, política de descuento y simulador
+//! (`contratos/openapi/precios.v1.yaml`, design §3.2).
 
 use std::{sync::Arc, time::Duration};
 
@@ -23,11 +24,13 @@ use tokio::time::timeout;
 use uuid::Uuid;
 
 use crate::{
+    cotizacion::Cotizador,
     descuentos,
     error::Error,
     listas::{self, Autor, ListaDatos},
     promociones::{self, PromocionDatos, Reloj},
     remotos::Remotos,
+    simulador,
 };
 
 /// Prefijo de las rutas detrás de Traefik.
@@ -43,10 +46,11 @@ const LIMITE: Duration = Duration::from_secs(15);
 struct Estado {
     pool: PgPool,
     remotos: Arc<Remotos>,
+    cotizador: Cotizador,
 }
 
 /// Rutas REST. Van detrás de `sv_plataforma::auth::autenticar`.
-pub fn rutas(pool: PgPool, remotos: Arc<Remotos>) -> Router {
+pub fn rutas(pool: PgPool, remotos: Arc<Remotos>, cotizador: Cotizador) -> Router {
     let con = |permiso: Permisos, m: MethodRouter<Estado>| {
         m.route_layer(from_fn_with_state(permiso, exigir))
     };
@@ -90,10 +94,15 @@ pub fn rutas(pool: PgPool, remotos: Arc<Remotos>) -> Router {
             &ruta("/politica-descuento"),
             con(EDITAR, put(guardar_politica)),
         )
+        .route(&ruta("/simular"), con(LEER, post(simular)))
         .route(&ruta("/{*resto}"), any(no_encontrado))
         .method_not_allowed_fallback(metodo_no_admitido)
         .layer(DefaultBodyLimit::max(MAX_CUERPO))
-        .with_state(Estado { pool, remotos })
+        .with_state(Estado {
+            pool,
+            remotos,
+            cotizador,
+        })
 }
 
 /// Datos comunes de un comando: quién, dónde y la ruta para los errores.
@@ -310,6 +319,18 @@ async fn guardar_politica(
 ) -> Response {
     p.responder(async {
         let r = descuentos::guardar(&e.pool, &p.autor, leer_json(cuerpo)?).await?;
+        Ok(Json(r).into_response())
+    })
+    .await
+}
+
+async fn simular(
+    State(e): State<Estado>,
+    p: Pedido,
+    cuerpo: Result<Bytes, BytesRejection>,
+) -> Response {
+    p.responder(async {
+        let r = simulador::simular(&e.cotizador, p.autor.tenant, leer_json(cuerpo)?).await?;
         Ok(Json(r).into_response())
     })
     .await

@@ -19,6 +19,17 @@ use sv_plataforma::{
 pub struct Campos(BTreeMap<String, Vec<String>>);
 
 impl Campos {
+    /// `campo: mensaje` de cada uno, en una línea.
+    #[must_use]
+    pub fn resumen(&self) -> String {
+        let r: Vec<String> = self
+            .0
+            .iter()
+            .map(|(c, m)| format!("{c}: {}", m.join(" ")))
+            .collect();
+        r.join(" ")
+    }
+
     /// Agrega un mensaje al campo.
     pub fn agregar(&mut self, campo: impl Into<String>, mensaje: impl Into<String>) {
         self.0.entry(campo.into()).or_default().push(mensaje.into());
@@ -49,6 +60,16 @@ pub enum Error {
     /// Datos inválidos (422).
     #[error("datos inválidos: {0:?}")]
     Validacion(Campos),
+    /// El precio no se puede calcular (422).
+    #[error("{codigo}: {mensaje}")]
+    Calculo {
+        /// Del motor o del servicio, como en el gRPC.
+        codigo: String,
+        /// Campo de la petición al que se atribuye.
+        campo: &'static str,
+        /// Para el usuario.
+        mensaje: &'static str,
+    },
     /// No existe en la empresa (404).
     #[error("no encontrado")]
     NoEncontrado,
@@ -90,6 +111,17 @@ impl Error {
             )
             .titulado("Datos inválidos")
             .con("errors", json!(c.0)),
+            Self::Calculo {
+                codigo,
+                campo,
+                mensaje,
+            } => Problema::nuevo(
+                StatusCode::UNPROCESSABLE_ENTITY,
+                "No se puede calcular el precio.",
+            )
+            .titulado("Datos inválidos")
+            .con("errors", json!({ campo: [mensaje] }))
+            .con("codigo", codigo.into()),
             Self::NoEncontrado => Problema::nuevo(StatusCode::NOT_FOUND, "Recurso no encontrado."),
             Self::Version => Problema::nuevo(
                 StatusCode::PRECONDITION_FAILED,
@@ -100,7 +132,7 @@ impl Error {
                 tracing::warn!(%error, "Catálogo no disponible");
                 Problema::nuevo(
                     StatusCode::SERVICE_UNAVAILABLE,
-                    "No se pudo consultar a Catálogo y el cambio no se guardó. Vuelva a intentarlo.",
+                    "No se pudo consultar a Catálogo y la operación no se hizo. Vuelva a intentarlo.",
                 )
             }
             Self::Interno(error) => {

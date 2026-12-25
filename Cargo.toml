@@ -24,7 +24,7 @@ sv-calculo = { path = "crates/sv-calculo" }
 sv-plataforma = { path = "crates/sv-plataforma" }
 
 # precios. async-graphql 7: la 8 aún es candidata.
-async-graphql = { version = "7.2.1", default-features = false }
+async-graphql = { version = "7.2.1", default-features = false, features = ["dataloader", "time"] }
 moka = { version = "0.12.16", default-features = false, features = ["sync"] }
 prost = "0.14.6"
 protox = "0.10.0"

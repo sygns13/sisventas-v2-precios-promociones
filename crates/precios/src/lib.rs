@@ -8,6 +8,7 @@
 //! - [`descuentos`]: topes del descuento manual por rol (PRE-R6).
 //! - [`condiciones`]: lo que el motor necesita además del precio, en caché.
 //! - [`cotizacion`]: cálculo de un documento con los datos de la empresa (H-PRE-03).
+//! - [`simulador`]: el precio de una línea, con el mismo cálculo (H-PRE-05).
 //! - [`http`]: comandos REST.
 //! - [`grpc`]: `sv.precios.v1.MotorPreciosService`, para Ventas y Compras.
 //! - [`graphql`]: subgrafo de lectura.
@@ -28,6 +29,7 @@ pub mod proto;
 pub mod remotos;
 pub mod replicas;
 pub mod servicio;
+pub mod simulador;
 
 use std::time::Duration;
 
