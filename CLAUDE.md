@@ -43,7 +43,7 @@ Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS 
   - `grpc.rs`: valida la petición (`INVALID_ARGUMENT` con el campo), convierte y pone `DetalleRechazo` en los detalles del status. El plazo del cliente (`grpc-timeout`) corta la llamada y libera la conexión. El oyente lleva `with_nodelay` (`servir_grpc`): tonic ignora su `tcp_nodelay` con un oyente propio y en Linux cada respuesta tardaba 40 ms más; en Windows no se nota, solo en la CI.
   - `simulador.rs`: H-PRE-05 sobre `Cotizador`, para `POST /simular` y la consulta `simular`. Los otros productos solo cumplen la condición de un combo (R486).
   - `graphql/`: el subgrafo; el SDL servido debe ser igual al de `contratos` (prueba en `tests/api.rs`).
-    - `cargadores.rs`: un `DataLoader` por petición, con la empresa del token. Un campo que se pide por fila va siempre por aquí: `tests/lectura.rs` cuenta las consultas SQL.
+    - `cargadores.rs`: un `DataLoader` por petición, con la empresa del token. Un campo que se pide por fila va siempre por aquí: `tests/lectura.rs` cuenta las consultas SQL. Un lote espera 1 ms: con la CPU ocupada puede salir en dos (una consulta de más, mismo resultado); una prueba que cuente consultas fija `EsperaLote`.
     - Un campo que admite nulo y puede fallar devuelve `Nulo<T>`: con `Result<Option<T>>`, async-graphql quita la clave en vez de dar `null`. En `_entities` no pone el índice en el `path` del error.
     - Cada resolver y cada entidad empieza por `datos(ctx)` o `cargador(ctx)`, que autorizan.
   - `metricas.rs`: `precios.cotizar.*` y `precios.cache.aciertos` (design §7). Los enteros de un *span* van con signo: sin signo, OpenTelemetry los guarda como texto.

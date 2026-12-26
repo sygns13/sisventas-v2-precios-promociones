@@ -5,6 +5,7 @@ mod comun;
 
 use std::collections::HashSet;
 
+use axum::Extension;
 use comun::{
     aplicar,
     app::{
@@ -19,6 +20,7 @@ use comun::{
 };
 use http::{Method, StatusCode};
 use precios::{
+    graphql::EsperaLote,
     listas::{self, Autor},
     promociones::{self, Reloj},
     replicas::{Catalogo, Organizacion},
@@ -247,7 +249,10 @@ async fn precio_segun_la_lista() {
 /// los precios, tenga las filas que tenga.
 #[tokio::test]
 async fn una_consulta_por_pagina() {
-    let a = app().await;
+    let mut a = app().await;
+    // Holgada: la cuenta no depende de lo rápida que sea la PC.
+    let espera = EsperaLote(std::time::Duration::from_millis(100));
+    a.rutas = a.rutas.clone().layer(Extension(espera));
     let ps = a.productos(50).await;
     let precios: Vec<_> = ps.iter().map(|(p, b, _)| (*p, *b, "10")).collect();
     let general = json!({"nombre": "General", "derivarPorFactor": true});

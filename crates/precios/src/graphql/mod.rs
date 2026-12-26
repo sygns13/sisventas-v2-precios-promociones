@@ -37,6 +37,8 @@ use tipos::{
 const LEER: &str = "precios:leer";
 /// Límite de cada petición.
 const LIMITE: Duration = Duration::from_secs(10);
+/// Lo que un lote espera a que las demás filas pidan lo suyo.
+const ESPERA: Duration = Duration::from_millis(1);
 /// Ítems por página (R351).
 const MAX_TAMANO: i32 = 100;
 
@@ -72,16 +74,24 @@ impl Subgrafo {
     }
 }
 
+/// Cambia, como `Extension`, la espera de cada lote ([`ESPERA`]). Es para las
+/// pruebas que cuentan consultas: con la CPU ocupada, las filas de una página no
+/// siempre piden en 1 ms y el lote sale en dos.
+#[derive(Clone, Copy, Debug)]
+pub struct EsperaLote(pub Duration);
+
 /// `POST /graphql`; va detrás de `sv_plataforma::auth::autenticar`.
 pub async fn atender(
     State(s): State<Subgrafo>,
     Extension(p): Extension<Principal>,
+    espera: Option<Extension<EsperaLote>>,
     Json(mut req): Json<Request>,
 ) -> Json<Response> {
     if let Ok(tenant) = p.empresa() {
         // Uno por petición: es de una sola empresa.
         let c = Cargador::nuevo(&s.cotizador, tenant);
-        req = req.data(DataLoader::new(c, |f| tokio::spawn(f.in_current_span())));
+        let lotes = DataLoader::new(c, |f| tokio::spawn(f.in_current_span()));
+        req = req.data(lotes.delay(espera.map_or(ESPERA, |Extension(e)| e.0)));
     }
     let req = req.data(p).data(Arc::clone(&s.cotizador));
     let r = tokio::time::timeout(LIMITE, s.esquema.execute(req)).await;
