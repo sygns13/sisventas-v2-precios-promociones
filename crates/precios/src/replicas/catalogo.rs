@@ -62,7 +62,9 @@ impl TryFrom<proto::Producto> for Producto {
             None => None,
             Some(i) => {
                 let valor = match i.valor.ok_or("isc sin valor")? {
-                    proto::isc::Valor::Tasa(v) => json!({"sistema": i.sistema, "tasa": v}),
+                    proto::isc::Valor::Tasa(v) => {
+                        json!({"sistema": i.sistema, "tasa": v, "precioSugerido": i.precio_sugerido})
+                    }
                     proto::isc::Valor::Monto(v) => json!({"sistema": i.sistema, "monto": v}),
                 };
                 Some(serde_json::from_value(valor)?)

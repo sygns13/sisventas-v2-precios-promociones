@@ -1,0 +1,164 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "isc-03-redondeo",
+  "marca": "nuevo",
+  "descripcion": "Factor a 3 decimales (100 × 37.00 × 0.847 = 3133.90; con 1 ÷ 1.18 exacto daría 3135.59) y base del ISC a 2 decimales antes de la tasa (2.40 → 2.03 → 0.56, no 0.57; 2.95 → 2.50 → 0.70, no 0.69).",
+  "origen": [
+    "TUO Ley del IGV e ISC, arts. 56 c) y 59",
+    "P-PRE-10; R511, R512"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "a",
+        "cantidad": "100",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "38.00"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "37.00"
+        }
+      },
+      {
+        "lineaId": "2",
+        "productoId": "b",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "2.50"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "2.40"
+        }
+      },
+      {
+        "lineaId": "3",
+        "productoId": "c",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "3.00"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "2.95"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "23.491148",
+        "precioUnitario": "38.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "2349.12",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "579.66",
+        "isc": "871.22",
+        "baseIsc": "3133.90",
+        "icbper": "0.00",
+        "total": "3800.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "1.553526",
+        "precioUnitario": "2.500000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "1.56",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "0.38",
+        "isc": "0.56",
+        "baseIsc": "2.03",
+        "icbper": "0.00",
+        "total": "2.50",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "3",
+        "valorUnitario": "1.847748",
+        "precioUnitario": "3.000000",
+        "descuento": "0.00",
+        "origenDescuento": "NINGUNO",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "1.84",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "0.46",
+        "isc": "0.70",
+        "baseIsc": "2.50",
+        "icbper": "0.00",
+        "total": "3.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "2352.52",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "3138.43",
+      "igv": "580.50",
+      "isc": "872.48",
+      "icbper": "0.00",
+      "descuentos": "0.00",
+      "total": "3805.50"
+    }
+  }
+}

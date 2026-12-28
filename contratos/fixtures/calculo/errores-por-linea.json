@@ -4,7 +4,7 @@
   "marca": "nuevo",
   "descripcion": "Una línea con error rechaza el documento; se informa un código por cada línea con error.",
   "origen": [
-    "design §3.1; R423, R424, R425"
+    "design §3.1; R424, R425, R515"
   ],
   "entrada": {
     "fecha": "2027-01-01",
@@ -190,7 +190,7 @@
       },
       {
         "lineaId": "5",
-        "codigo": "ISC_SISTEMA_NO_SOPORTADO"
+        "codigo": "SIN_PRECIO_SUGERIDO"
       },
       {
         "lineaId": "6",

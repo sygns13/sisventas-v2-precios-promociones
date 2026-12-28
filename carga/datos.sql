@@ -12,7 +12,9 @@ INSERT INTO r_productos (tenant_id, id, codigo, nombre, categoria_id, marca_id, 
 SELECT '{TENANT}', ('00000000-0000-7000-800a-' || h)::uuid, 'C' || n, 'Producto ' || n,
        ('00000000-0000-7000-800c-' || c)::uuid, ('00000000-0000-7000-800d-' || m)::uuid,
        CASE WHEN n % 7 = 0 THEN '20' ELSE '10' END,
-       CASE WHEN n % 10 = 1 THEN '{"sistema": "01", "tasa": "10"}'::jsonb END, n % 10 = 2, true, 1
+       CASE n % 10 WHEN 1 THEN '{"sistema": "01", "tasa": "10"}'::jsonb
+                   WHEN 6 THEN '{"sistema": "03", "tasa": "10", "precioSugerido": "12.00"}'::jsonb END,
+       n % 10 = 2, true, 1
   FROM (SELECT n, lpad(to_hex(n), 12, '0') AS h, lpad(to_hex(n % 80 + 1), 12, '0') AS c,
                lpad(to_hex(n % 120 + 1), 12, '0') AS m
           FROM generate_series(1, 10000) AS n) AS p;

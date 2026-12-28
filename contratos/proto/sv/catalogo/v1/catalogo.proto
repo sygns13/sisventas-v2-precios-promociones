@@ -98,6 +98,10 @@ message Isc {
     // Soles por unidad base, > 0, hasta 6 decimales; sistema 02.
     string monto = 3;
   }
+  // Precio de venta al público sugerido, en soles por unidad base, con ISC e
+  // IGV incluidos; > 0, hasta 6 decimales (R506). Solo en el sistema 03; ausente
+  // en productos registrados antes de que existiera el campo (R507).
+  optional string precio_sugerido = 4;
 }
 
 // ProductoUnidad: unidad de venta de un producto.

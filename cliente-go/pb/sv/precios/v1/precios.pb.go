@@ -410,8 +410,11 @@ type LineaCalculada struct {
 	// Reservado: hoy una línea sin precio rechaza el documento (R434).
 	SinPrecio bool `protobuf:"varint,18,opt,name=sin_precio,json=sinPrecio,proto3" json:"sin_precio,omitempty"`
 	// Nombre de la tasa aplicada; vacío si no es gravada (PRE-R7, R435).
-	CodigoTasa    string `protobuf:"bytes,19,opt,name=codigo_tasa,json=codigoTasa,proto3" json:"codigo_tasa,omitempty"`
-	TasaVersion   int32  `protobuf:"varint,20,opt,name=tasa_version,json=tasaVersion,proto3" json:"tasa_version,omitempty"`
+	CodigoTasa  string `protobuf:"bytes,19,opt,name=codigo_tasa,json=codigoTasa,proto3" json:"codigo_tasa,omitempty"`
+	TasaVersion int32  `protobuf:"varint,20,opt,name=tasa_version,json=tasaVersion,proto3" json:"tasa_version,omitempty"`
+	// Monto base del ISC: base_imponible en los sistemas 01 y 02; en el 03, el
+	// precio sugerido sin IGV por las unidades base. 0.00 sin ISC (R516).
+	BaseIsc       string `protobuf:"bytes,21,opt,name=base_isc,json=baseIsc,proto3" json:"base_isc,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -586,6 +589,13 @@ func (x *LineaCalculada) GetTasaVersion() int32 {
 	return 0
 }
 
+func (x *LineaCalculada) GetBaseIsc() string {
+	if x != nil {
+		return x.BaseIsc
+	}
+	return ""
+}
+
 type Totales struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Gravado   string                 `protobuf:"bytes,1,opt,name=gravado,proto3" json:"gravado,omitempty"`
@@ -597,7 +607,7 @@ type Totales struct {
 	// Sin impuestos, ya restados de las bases.
 	Descuentos string `protobuf:"bytes,7,opt,name=descuentos,proto3" json:"descuentos,omitempty"`
 	Total      string `protobuf:"bytes,8,opt,name=total,proto3" json:"total,omitempty"`
-	// Bases de las líneas con ISC; no suma al total (R435).
+	// Suma de base_isc; no suma al total (R435, R516).
 	AfectoIsc     string `protobuf:"bytes,9,opt,name=afecto_isc,json=afectoIsc,proto3" json:"afecto_isc,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1193,7 +1203,7 @@ const file_sv_precios_v1_precios_proto_rawDesc = "" +
 	"\x0fCotizarResponse\x125\n" +
 	"\x06lineas\x18\x01 \x03(\v2\x1d.sv.precios.v1.LineaCalculadaR\x06lineas\x120\n" +
 	"\atotales\x18\x02 \x01(\v2\x16.sv.precios.v1.TotalesR\atotales\x12>\n" +
-	"\fadvertencias\x18\x03 \x03(\v2\x1a.sv.precios.v1.AdvertenciaR\fadvertencias\"\x97\x05\n" +
+	"\fadvertencias\x18\x03 \x03(\v2\x1a.sv.precios.v1.AdvertenciaR\fadvertencias\"\xb2\x05\n" +
 	"\x0eLineaCalculada\x12\x19\n" +
 	"\blinea_id\x18\x01 \x01(\tR\alineaId\x12%\n" +
 	"\x0evalor_unitario\x18\x02 \x01(\tR\rvalorUnitario\x12'\n" +
@@ -1217,7 +1227,8 @@ const file_sv_precios_v1_precios_proto_rawDesc = "" +
 	"sin_precio\x18\x12 \x01(\bR\tsinPrecio\x12\x1f\n" +
 	"\vcodigo_tasa\x18\x13 \x01(\tR\n" +
 	"codigoTasa\x12!\n" +
-	"\ftasa_version\x18\x14 \x01(\x05R\vtasaVersion\"\xee\x01\n" +
+	"\ftasa_version\x18\x14 \x01(\x05R\vtasaVersion\x12\x19\n" +
+	"\bbase_isc\x18\x15 \x01(\tR\abaseIsc\"\xee\x01\n" +
 	"\aTotales\x12\x18\n" +
 	"\agravado\x18\x01 \x01(\tR\agravado\x12\x1c\n" +
 	"\texonerado\x18\x02 \x01(\tR\texonerado\x12\x1a\n" +

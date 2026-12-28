@@ -62,6 +62,9 @@ simulador y `Cotizar` dan los mismos importes. Borra lo que crea; en B quedan la
 task replicas -- -tenant <uuid>        # uno o varios (-tenant repetible)
 ```
 
+**Al desplegar la migración `00008`** (ISC sistema 03, `06` T11): las empresas con productos de ese sistema necesitan `task replicas`
+una vez. Hasta entonces esas líneas se rechazan con `SIN_PRECIO_SUGERIDO` (R517).
+
 Muestra `snapshots encolados: organizacion=1 catalogo=N` (uno por página) y las réplicas quedan al día en segundos. `-tenant`
 es obligatorio: para todas las empresas, `task snapshots` en `../organizacion` y en `../catalogo` (sesión platform-admin).
 
@@ -142,7 +145,9 @@ Ventas y Compras llaman por gRPC a `precios:9090` (solo en `sv-internal`, solo c
 | `PRODUCTO_DESCONOCIDO`, `PRODUCTO_INACTIVO`, `UNIDAD_INVALIDA` | El producto o la unidad no existe o está de baja en Catálogo. Si allí está bien, §2 |
 | `DESCUENTO_SUPERA_TOPE` | Tope del rol (`PUT /politica-descuento`; al inicio, vendedor y cajero 10 %) |
 | `DESCUENTO_SUPERA_LINEA`, `DESCUENTO_INVALIDO`, `CANTIDAD_INVALIDA`, `PRECIO_INVALIDO`, `DESBORDE` | Valores de la petición |
-| `AFECTACION_NO_SOPORTADA`, `ISC_SISTEMA_NO_SOPORTADO`, `ISC_SUPERA_VALOR` | Dato fiscal del producto en Catálogo. Solo se calculan las afectaciones 10, 20 y 30, y no el ISC 03 |
+| `AFECTACION_NO_SOPORTADA` | Dato fiscal del producto en Catálogo: solo se calculan las afectaciones 10, 20 y 30 |
+| `SIN_PRECIO_SUGERIDO` | Producto con ISC sistema 03 sin precio sugerido al público: registrarlo en Catálogo (`PUT /productos/{id}`). Si allí está, §2 |
+| `ISC_SUPERA_VALOR` | El ISC del sistema 02 o 03 no depende del precio cobrado y no cabe en el valor de la línea: precio muy bajo o descuento muy alto |
 
 **Un importe parece mal calculado:** no corregir el motor de inmediato. Reproducirlo con `/simular` y compararlo con el caso
 parecido de `contratos/fixtures/calculo`. Cambiar un importe esperado es cambiar una regla de negocio (`CLAUDE.md`).

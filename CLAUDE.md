@@ -61,6 +61,7 @@ Requisitos: `rustup` (la versión la fija `rust-toolchain.toml`; en Windows, VS 
 - `crates/sv-calculo` — motor puro, sin E/S (ADR-013; design §4). `calcular(&Contexto, &[Linea]) -> Result<Documento, Rechazo>`; `motor.rs` (precio → descuento → ISC → IGV → ICBPER → totales), `promociones.rs` (condición y alcance), `redondeo.rs` (HALF_UP y aritmética con control de desborde), `modelo.rs`.
   - Decimal siempre (`rust_decimal`); `float_arithmetic`, `unwrap`, `panic` e indexar son errores de clippy fuera de las pruebas.
   - Listas con impuesto: el total es el precio y los impuestos salen por diferencia (R418). El descuento se calcula en la base de la lista (R419) y se informa sin impuestos.
+  - ISC 02 y 03 (`IscLinea::Fijo`): no dependen del precio cobrado ni del descuento. El 03 sale del precio sugerido (R511–R516): factor del IGV a 3 decimales, base a 2 y luego la tasa. `base_isc` es lo que Facturación declara como monto base.
   - El servicio decide la lista, las promociones activas del establecimiento, los permisos y el tope; el motor solo calcula. Una línea con error rechaza el documento, con un código por línea.
   - Pruebas: `tests/fixtures.rs` (casos dorados, comparación exacta del JSON), `tests/propiedades.rs` (`proptest`, 10 000 casos por propiedad), `tests/limites.rs` (negativos y desborde).
   - **Cambiar un importe esperado es cambiar una regla de negocio:** primero la decisión en `preguntas.md`, luego el caso en `contratos`, `task contratos:sync` y al final el motor.

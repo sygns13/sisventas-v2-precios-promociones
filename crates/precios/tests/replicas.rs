@@ -110,6 +110,31 @@ async fn producto_con_todos_sus_campos() {
     assert_eq!(p["isc"], Value::Null);
 }
 
+/// El precio sugerido del ISC 03 llega igual por evento y por snapshot; un
+/// producto anterior a `04` T10 no lo trae (R507).
+#[tokio::test]
+async fn precio_sugerido_del_isc_03() {
+    let bd = bd().await;
+    let pool = bd.pool_app().await;
+    let con = json!({"sistema": "03", "tasa": "27.8", "precioSugerido": "37.00"});
+    let sin = json!({"sistema": "03", "tasa": "27.8"});
+    for (i, isc) in [&con, &sin].into_iter().enumerate() {
+        let e = evento(ACTUALIZADO, TENANT_A, |v| {
+            v["data"]["version"] = json!(10 + i);
+            v["data"]["isc"] = isc.clone();
+        });
+        aplicar(&pool, &Catalogo, &e).await;
+        let p = &filas(&pool, TENANT_A, "r_productos", "id").await[0];
+        assert_eq!(&p["isc"], isc);
+    }
+    let e = evento(CATALOGO, TENANT_B, |v| {
+        v["data"]["productos"][0]["isc"] = con.clone();
+    });
+    aplicar(&pool, &Catalogo, &e).await;
+    let p = filas(&pool, TENANT_B, "r_productos", "id").await;
+    assert_eq!(p.iter().filter(|p| p["isc"] == con).count(), 1);
+}
+
 /// Un snapshot viejo no pisa un evento más nuevo, pero completa lo que falta.
 #[tokio::test]
 async fn snapshot_de_catalogo_viejo() {

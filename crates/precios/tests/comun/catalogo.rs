@@ -85,6 +85,7 @@ pub fn producto(id: Uuid, base: Uuid, caja: Uuid, factor: &str) -> pb::Producto 
         isc: Some(pb::Isc {
             sistema: "02".into(),
             valor: Some(pb::isc::Valor::Monto("2.25".into())),
+            precio_sugerido: None,
         }),
         activo: true,
         version: 5,

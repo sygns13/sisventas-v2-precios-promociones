@@ -244,6 +244,7 @@ fn linea_calculada(l: LineaCalculada) -> pb::LineaCalculada {
         sin_precio: false,
         codigo_tasa: l.codigo_tasa.unwrap_or_default(),
         tasa_version: l.tasa_version.unwrap_or_default(),
+        base_isc: l.base_isc.to_string(),
     }
 }
 

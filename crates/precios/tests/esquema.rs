@@ -6,13 +6,17 @@ mod comun;
 use std::fs;
 
 use comun::{aplicar, bd, contratos, evento, filas};
-use precios::replicas::{Catalogo, Organizacion};
+use precios::{
+    MIGRACIONES,
+    replicas::{Catalogo, Organizacion},
+};
 use rust_decimal::Decimal;
-use sqlx::{AssertSqlSafe, PgPool};
+use serde_json::{Value, json};
+use sqlx::{AssertSqlSafe, PgPool, migrate::Migrator};
 use sv_plataforma::{
     datos::{CODIGO_SIN_PRIVILEGIO, CODIGO_UNICO, TxTenant, es_codigo},
     tenant::TenantId,
-    testkit::{TENANT_A, TENANT_B},
+    testkit::{TENANT_A, TENANT_B, postgres},
 };
 use uuid::Uuid;
 
@@ -165,6 +169,44 @@ async fn restricciones_y_privilegios() {
     sql(&pool, TENANT_A, &lista("Mayorista", false, false))
         .await
         .unwrap();
+}
+
+/// `00008`: los productos con ISC 03 vuelven a la versión 0, en todas las
+/// empresas, y la misma versión de Catálogo los completa (R517).
+#[tokio::test]
+async fn isc_03_replicado_sin_precio_sugerido() {
+    let bd = postgres().await.bd().await;
+    let hasta_7 = MIGRACIONES.iter().filter(|m| m.version < 8).cloned();
+    bd.migrar(Some(&Migrator::with_migrations(hasta_7.collect())))
+        .await;
+    let pool = bd.pool_app().await;
+    let producto = |t, version: i32, isc: Value| {
+        evento("catalogo/ejemplos/ProductoActualizado", t, |v| {
+            v["data"]["version"] = json!(version);
+            v["data"]["isc"] = isc;
+        })
+    };
+    let otro = Uuid::now_v7();
+    for t in [TENANT_A, TENANT_B] {
+        let viejo = json!({"sistema": "03", "tasa": "27.8"});
+        aplicar(&pool, &Catalogo, &producto(t, 5, viejo)).await;
+    }
+    aplicar(
+        &pool,
+        &Catalogo,
+        &producto(otro, 5, json!({"sistema": "01", "tasa": "10"})),
+    )
+    .await;
+
+    bd.migrar(Some(&MIGRACIONES)).await;
+    for (t, version) in [(TENANT_A, 0), (TENANT_B, 0), (otro, 5)] {
+        let p = filas(&pool, t, "r_productos", "id").await;
+        assert_eq!(p[0]["version"], version, "{t}");
+    }
+    let nuevo = json!({"sistema": "03", "tasa": "27.8", "precioSugerido": "37.00"});
+    aplicar(&pool, &Catalogo, &producto(TENANT_A, 5, nuevo.clone())).await;
+    let p = filas(&pool, TENANT_A, "r_productos", "id").await;
+    assert_eq!((&p[0]["version"], &p[0]["isc"]), (&json!(5), &nuevo));
 }
 
 /// La migración carga lo mismo que `contratos/catalogos` (R436).
