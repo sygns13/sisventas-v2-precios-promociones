@@ -1,0 +1,74 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "isc-03-sin-tasa-predeterminada",
+  "marca": "nuevo",
+  "descripcion": "Línea exonerada sin tasa predeterminada vigente: no hay IGV para el factor. La línea gravada usa su propia tasa y es válida.",
+  "origen": [
+    "TUO Ley del IGV e ISC, arts. 56 c) y 59",
+    "P-PRE-10; R513, R425"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV especial",
+        "porcentaje": "10.50",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": false,
+        "version": 1
+      }
+    ],
+    "promociones": [],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "a",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "38.00"
+        },
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV especial",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "37.00"
+        }
+      },
+      {
+        "lineaId": "2",
+        "productoId": "b",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "38.00"
+        },
+        "afectacionIgv": "20",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "37.00"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "errores": [
+      {
+        "lineaId": "2",
+        "codigo": "SIN_TASA_VIGENTE"
+      }
+    ]
+  }
+}

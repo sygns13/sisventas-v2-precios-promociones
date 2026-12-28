@@ -105,7 +105,7 @@ func documento(lineas []*pb.LineaCalculada, t *pb.Totales) any {
 			"baseImponible":    l.GetBaseImponible(), "afectacionIgv": l.GetAfectacionIgv(),
 			"codigoTasa":  opcional(l.GetCodigoTasa(), l.GetCodigoTasa()),
 			"tasaVersion": opcional(l.GetCodigoTasa(), l.GetTasaVersion()),
-			"tasaIgv":     l.GetTasaIgv(), "igv": l.GetIgv(), "isc": l.GetIsc(), "icbper": l.GetIcbper(), "total": l.GetTotal(),
+			"tasaIgv":     l.GetTasaIgv(), "igv": l.GetIgv(), "isc": l.GetIsc(), "baseIsc": l.GetBaseIsc(), "icbper": l.GetIcbper(), "total": l.GetTotal(),
 			"listaId": l.GetListaId(), "listaVersion": l.GetListaVersion(), "precioManual": l.GetPrecioManual(),
 		})
 	}

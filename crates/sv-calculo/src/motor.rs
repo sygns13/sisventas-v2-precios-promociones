@@ -10,7 +10,9 @@ use crate::{
         RedondeoDerivado, Tasa, Totales,
     },
     promociones::{Destino, alcanza, cumplidas},
-    redondeo::{Res, entre, mas, menos, monto, por, porcentaje, truncado, unitario},
+    redondeo::{
+        Res, entre, factor_sin_igv, mas, menos, monto, por, porcentaje, truncado, unitario,
+    },
 };
 
 /// Tributo de las tasas que usa el motor.
@@ -64,7 +66,7 @@ fn linea(ctx: &Contexto<'_>, promociones: &[&Promocion], l: &Linea) -> Res<Linea
         AfectacionIgv::Exonerado | AfectacionIgv::Inafecto => None,
     };
     let unidades_base = por(l.cantidad, l.factor)?;
-    let impuestos = Impuestos::nuevo(l, tasa, unidades_base)?;
+    let impuestos = Impuestos::nuevo(ctx, l, tasa, unidades_base)?;
 
     let bruto = por(precio, l.cantidad)?;
     let descuento = mayor_descuento(ctx, promociones, l, bruto, unidades_base)?;
@@ -94,6 +96,16 @@ fn linea(ctx: &Contexto<'_>, promociones: &[&Promocion], l: &Linea) -> Res<Linea
         tasa_igv: monto(tasa.map_or(Decimal::ZERO, |t| t.porcentaje)),
         igv: d.igv,
         isc: d.isc,
+        base_isc: match (l.isc, &impuestos.isc) {
+            (None, _) => monto(Decimal::ZERO),
+            (
+                Some(_),
+                IscLinea::Fijo {
+                    base: Some(base), ..
+                },
+            ) => *base,
+            (Some(_), _) => d.base,
+        },
         icbper,
         total: mas(mas(mas(d.base, d.isc)?, d.igv)?, icbper)?,
         lista_id: l.precio.lista_id.clone(),
@@ -265,15 +277,23 @@ struct Impuestos {
 enum IscLinea {
     /// Porcentaje sobre el valor; 0 si no está afecta.
     Porcentual(Decimal),
+    /// No depende del precio cobrado: sistemas 02 y 03.
     Fijo {
         por_unidad_base: Decimal,
         /// Redondeado, de toda la línea.
         importe: Decimal,
+        /// Monto base, solo en el 03; en el 02 es la base imponible (R516).
+        base: Option<Decimal>,
     },
 }
 
 impl Impuestos {
-    fn nuevo(l: &Linea, tasa: Option<&Tasa>, unidades_base: Decimal) -> Res<Self> {
+    fn nuevo(
+        ctx: &Contexto<'_>,
+        l: &Linea,
+        tasa: Option<&Tasa>,
+        unidades_base: Decimal,
+    ) -> Res<Self> {
         let tasa_igv = tasa.map_or(Decimal::ZERO, |t| t.porcentaje);
         let isc = match l.isc {
             None => IscLinea::Porcentual(Decimal::ZERO),
@@ -281,8 +301,28 @@ impl Impuestos {
             Some(Isc::MontoFijo { monto: m }) => IscLinea::Fijo {
                 por_unidad_base: m,
                 importe: monto(por(m, unidades_base)?),
+                base: None,
             },
-            Some(Isc::PrecioPublico { .. }) => return Err(CodigoError::IscSistemaNoSoportado),
+            Some(Isc::PrecioPublico {
+                tasa: p,
+                precio_sugerido,
+            }) => {
+                let sugerido = precio_sugerido.ok_or(CodigoError::SinPrecioSugerido)?;
+                // El precio sugerido incluye IGV por ley, aunque la línea no lo pague (R513).
+                let igv = match tasa {
+                    Some(t) => t,
+                    None => tasa_vigente(ctx, None)?,
+                };
+                let factor = factor_sin_igv(entre(Decimal::ONE, uno_mas(igv.porcentaje)?)?);
+                let sin_igv = por(sugerido, factor)?;
+                // Primero la base y luego la tasa: SUNAT compara base × tasa (R512).
+                let base = monto(por(sin_igv, unidades_base)?);
+                IscLinea::Fijo {
+                    por_unidad_base: porcentaje(sin_igv, p)?,
+                    importe: monto(porcentaje(base, p)?),
+                    base: Some(base),
+                }
+            }
         };
         Ok(Self {
             incluidos: l.precio.incluye_impuesto,
@@ -373,21 +413,19 @@ fn totales(
         total: cero,
     };
     for (l, c) in lineas.iter().zip(calculadas) {
-        sumar(&mut t, l, c).map_err(|e| (l.linea_id.clone(), e))?;
+        sumar(&mut t, c).map_err(|e| (l.linea_id.clone(), e))?;
     }
     Ok(t)
 }
 
-fn sumar(t: &mut Totales, l: &Linea, c: &LineaCalculada) -> Res<()> {
+fn sumar(t: &mut Totales, c: &LineaCalculada) -> Res<()> {
     let por_afectacion = match c.afectacion_igv {
         AfectacionIgv::Gravado => &mut t.gravado,
         AfectacionIgv::Exonerado => &mut t.exonerado,
         AfectacionIgv::Inafecto => &mut t.inafecto,
     };
     *por_afectacion = mas(*por_afectacion, c.base_imponible)?;
-    if l.isc.is_some() {
-        t.afecto_isc = mas(t.afecto_isc, c.base_imponible)?;
-    }
+    t.afecto_isc = mas(t.afecto_isc, c.base_isc)?;
     t.igv = mas(t.igv, c.igv)?;
     t.isc = mas(t.isc, c.isc)?;
     t.icbper = mas(t.icbper, c.icbper)?;

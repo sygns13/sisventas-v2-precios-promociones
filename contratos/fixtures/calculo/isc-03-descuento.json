@@ -1,0 +1,233 @@
+{
+  "$schema": "../esquemas/calculo.v1.schema.json",
+  "nombre": "isc-03-descuento",
+  "marca": "nuevo",
+  "descripcion": "El descuento baja la base imponible, no el ISC: 10 % y 5.00 en lista con impuestos; promoción del 10 % y descuento del 100 % en lista sin impuestos (queda el ISC y su IGV).",
+  "origen": [
+    "TUO Ley del IGV e ISC, arts. 56 c) y 59",
+    "P-PRE-10; R512, R514",
+    "Guía XML de factura 2.1 de SUNAT, caso 2 (descuento del 20 %, ISC sin cambio)"
+  ],
+  "entrada": {
+    "fecha": "2026-12-15",
+    "topeDescuentoPorcentaje": null,
+    "montoIcbper": null,
+    "tasas": [
+      {
+        "codigoTributo": "IGV",
+        "nombre": "IGV 18 %",
+        "porcentaje": "18.00",
+        "vigenteDesde": "2026-01-01",
+        "vigenteHasta": null,
+        "predeterminada": true,
+        "version": 1
+      }
+    ],
+    "promociones": [
+      {
+        "id": "promo-c",
+        "version": 3,
+        "tipo": "PRODUCTO",
+        "regla": {
+          "productoIds": [
+            "c"
+          ]
+        },
+        "beneficio": {
+          "tipo": "PORCENTAJE",
+          "valor": "10"
+        },
+        "vigenteHasta": "2026-12-31"
+      }
+    ],
+    "lineas": [
+      {
+        "lineaId": "1",
+        "productoId": "a",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "38.00"
+        },
+        "descuentoManual": {
+          "tipo": "PORCENTAJE",
+          "valor": "10"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "37.00"
+        }
+      },
+      {
+        "lineaId": "2",
+        "productoId": "b",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-con-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": true,
+          "valor": "38.00"
+        },
+        "descuentoManual": {
+          "tipo": "MONTO",
+          "valor": "5.00"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "37.00"
+        }
+      },
+      {
+        "lineaId": "3",
+        "productoId": "c",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "23.50"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "37.00"
+        }
+      },
+      {
+        "lineaId": "4",
+        "productoId": "d",
+        "cantidad": "1",
+        "factor": "1",
+        "precio": {
+          "listaId": "general-sin-igv",
+          "listaVersion": 1,
+          "incluyeImpuesto": false,
+          "valor": "23.50"
+        },
+        "descuentoManual": {
+          "tipo": "PORCENTAJE",
+          "valor": "100"
+        },
+        "afectacionIgv": "10",
+        "isc": {
+          "sistema": "03",
+          "tasa": "27.8",
+          "precioSugerido": "37.00"
+        }
+      }
+    ]
+  },
+  "esperado": {
+    "lineas": [
+      {
+        "lineaId": "1",
+        "valorUnitario": "23.491148",
+        "precioUnitario": "38.000000",
+        "descuento": "3.22",
+        "origenDescuento": "MANUAL",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "20.27",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "5.22",
+        "isc": "8.71",
+        "baseIsc": "31.34",
+        "icbper": "0.00",
+        "total": "34.20",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "2",
+        "valorUnitario": "23.491148",
+        "precioUnitario": "38.000000",
+        "descuento": "4.23",
+        "origenDescuento": "MANUAL",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "19.26",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "5.03",
+        "isc": "8.71",
+        "baseIsc": "31.34",
+        "icbper": "0.00",
+        "total": "33.00",
+        "listaId": "general-con-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "3",
+        "valorUnitario": "23.500000",
+        "precioUnitario": "38.010446",
+        "descuento": "2.35",
+        "origenDescuento": "PROMOCION",
+        "promocionId": "promo-c",
+        "promocionVersion": 3,
+        "baseImponible": "21.15",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "5.37",
+        "isc": "8.71",
+        "baseIsc": "31.34",
+        "icbper": "0.00",
+        "total": "35.23",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      },
+      {
+        "lineaId": "4",
+        "valorUnitario": "23.500000",
+        "precioUnitario": "38.010446",
+        "descuento": "23.50",
+        "origenDescuento": "MANUAL",
+        "promocionId": null,
+        "promocionVersion": null,
+        "baseImponible": "0.00",
+        "afectacionIgv": "10",
+        "codigoTasa": "IGV 18 %",
+        "tasaVersion": 1,
+        "tasaIgv": "18.00",
+        "igv": "1.57",
+        "isc": "8.71",
+        "baseIsc": "31.34",
+        "icbper": "0.00",
+        "total": "10.28",
+        "listaId": "general-sin-igv",
+        "listaVersion": 1,
+        "precioManual": false
+      }
+    ],
+    "totales": {
+      "gravado": "60.68",
+      "exonerado": "0.00",
+      "inafecto": "0.00",
+      "afectoIsc": "125.36",
+      "igv": "17.19",
+      "isc": "34.84",
+      "icbper": "0.00",
+      "descuentos": "33.30",
+      "total": "112.71"
+    }
+  }
+}

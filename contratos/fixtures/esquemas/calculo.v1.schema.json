@@ -128,10 +128,11 @@
           "type": "object",
           "additionalProperties": false,
           "required": ["sistema"],
-          "properties": { "sistema": { "enum": ["01", "02", "03"] }, "tasa": { "$ref": "#/$defs/decimal" }, "monto": { "$ref": "#/$defs/decimal", "description": "Soles por unidad base" } },
+          "properties": { "sistema": { "enum": ["01", "02", "03"] }, "tasa": { "$ref": "#/$defs/decimal" }, "monto": { "$ref": "#/$defs/decimal", "description": "Soles por unidad base" }, "precioSugerido": { "$ref": "#/$defs/decimal", "description": "Precio de venta al público sugerido, en soles por unidad base, con ISC e IGV (R506). Solo en el 03; sin él, SIN_PRECIO_SUGERIDO (R515)" } },
           "if": { "properties": { "sistema": { "const": "02" } } },
           "then": { "required": ["monto"], "not": { "required": ["tasa"] } },
-          "else": { "required": ["tasa"], "not": { "required": ["monto"] } }
+          "else": { "required": ["tasa"], "not": { "required": ["monto"] } },
+          "dependentSchemas": { "precioSugerido": { "properties": { "sistema": { "const": "03" } } } }
         },
         "icbper": { "type": "boolean" }
       }
@@ -150,7 +151,7 @@
             "gravado": { "$ref": "#/$defs/monto", "description": "Sin ISC ni IGV" },
             "exonerado": { "$ref": "#/$defs/monto" },
             "inafecto": { "$ref": "#/$defs/monto" },
-            "afectoIsc": { "$ref": "#/$defs/monto", "description": "Base de las líneas con ISC (corrige IGV-12); no suma al total" },
+            "afectoIsc": { "$ref": "#/$defs/monto", "description": "Suma de baseIsc (corrige IGV-12; R516); no suma al total" },
             "igv": { "$ref": "#/$defs/monto" },
             "isc": { "$ref": "#/$defs/monto" },
             "icbper": { "$ref": "#/$defs/monto" },
@@ -163,7 +164,7 @@
     "lineaCalculada": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["lineaId", "valorUnitario", "precioUnitario", "descuento", "origenDescuento", "promocionId", "promocionVersion", "baseImponible", "afectacionIgv", "codigoTasa", "tasaVersion", "tasaIgv", "igv", "isc", "icbper", "total", "listaId", "listaVersion", "precioManual"],
+      "required": ["lineaId", "valorUnitario", "precioUnitario", "descuento", "origenDescuento", "promocionId", "promocionVersion", "baseImponible", "afectacionIgv", "codigoTasa", "tasaVersion", "tasaIgv", "igv", "isc", "baseIsc", "icbper", "total", "listaId", "listaVersion", "precioManual"],
       "properties": {
         "lineaId": { "$ref": "#/$defs/id" },
         "valorUnitario": { "$ref": "#/$defs/unitario", "description": "Sin impuestos y antes del descuento" },
@@ -179,6 +180,7 @@
         "tasaIgv": { "$ref": "#/$defs/monto", "description": "Porcentaje; 0.00 si no es gravada" },
         "igv": { "$ref": "#/$defs/monto" },
         "isc": { "$ref": "#/$defs/monto" },
+        "baseIsc": { "$ref": "#/$defs/monto", "description": "Monto base del ISC: la base imponible (01 y 02) o el precio sugerido sin IGV × unidades base (03); 0.00 sin ISC (R516)" },
         "icbper": { "$ref": "#/$defs/monto" },
         "total": { "$ref": "#/$defs/monto" },
         "listaId": { "$ref": "#/$defs/id" },
@@ -200,7 +202,7 @@
             "required": ["lineaId", "codigo"],
             "properties": {
               "lineaId": { "$ref": "#/$defs/id" },
-              "codigo": { "enum": ["CANTIDAD_INVALIDA", "SIN_PRECIO", "PRECIO_INVALIDO", "AFECTACION_NO_SOPORTADA", "SIN_TASA_VIGENTE", "ISC_SISTEMA_NO_SOPORTADO", "ISC_SUPERA_VALOR", "SIN_MONTO_ICBPER", "DESCUENTO_INVALIDO", "DESCUENTO_SUPERA_LINEA", "DESCUENTO_SUPERA_TOPE", "DESBORDE"] }
+              "codigo": { "enum": ["CANTIDAD_INVALIDA", "SIN_PRECIO", "PRECIO_INVALIDO", "AFECTACION_NO_SOPORTADA", "SIN_TASA_VIGENTE", "SIN_PRECIO_SUGERIDO", "ISC_SUPERA_VALOR", "SIN_MONTO_ICBPER", "DESCUENTO_INVALIDO", "DESCUENTO_SUPERA_LINEA", "DESCUENTO_SUPERA_TOPE", "DESBORDE"] }
             }
           }
         }

@@ -61,6 +61,7 @@
         "tasaIgv": "18.00",
         "igv": "18.00",
         "isc": "0.00",
+        "baseIsc": "0.00",
         "icbper": "1.50",
         "total": "119.50",
         "listaId": "general-con-igv",

@@ -15,9 +15,12 @@ use comun::{
 };
 use precios::{
     listas::{self, Autor},
-    proto::precios::{
-        CalcularImpuestosRequest, CotizarRequest, DescuentoManual, LineaCosto, LineaEntrada,
-        descuento_manual::Valor,
+    proto::{
+        catalogo as pb_catalogo,
+        precios::{
+            CalcularImpuestosRequest, CotizarRequest, DescuentoManual, LineaCosto, LineaEntrada,
+            descuento_manual::Valor,
+        },
     },
     replicas::Catalogo,
 };
@@ -228,6 +231,42 @@ async fn producto_que_aun_no_llega_por_eventos() {
     assert_eq!(c.cotizar(v).await.unwrap_err().code(), Code::Unavailable);
     let s = c.impuestos(compra(vec![costo("1", p, base, "1")])).await;
     assert_eq!(s.unwrap_err().code(), Code::Unavailable);
+}
+
+/// ISC 03 de un producto pedido a Catálogo: el precio sugerido llega por gRPC.
+#[tokio::test]
+async fn isc_03_de_un_producto_que_aun_no_llega() {
+    let a = app().await;
+    let c = a.cliente().await;
+    let [con, uc, sin, us] = [(); 4].map(|()| Uuid::now_v7());
+    for (id, unidad, sugerido) in [(con, uc, Some("37.00")), (sin, us, None)] {
+        let mut p = producto(id, unidad, Uuid::now_v7(), "12");
+        p.isc = Some(pb_catalogo::Isc {
+            sistema: "03".into(),
+            valor: Some(pb_catalogo::isc::Valor::Tasa("27.8".into())),
+            precio_sugerido: sugerido.map(Into::into),
+        });
+        a.catalogo.productos.lock().unwrap().push((TENANT_A, p));
+    }
+    a.lista(json!({}), &[]).await;
+    let manual = |id: &str, p, u| {
+        let mut l = linea(id, p, u, "1");
+        l.precio_manual = "23.50".into();
+        l
+    };
+    let v = venta(TENANT_A, vec![manual("1", con, uc), manual("2", sin, us)]);
+    let s = c.cotizar(v.clone()).await.unwrap_err();
+    assert_eq!(rechazo(&s), e(&[("2", "SIN_PRECIO_SUGERIDO")]));
+    let mut solo = v;
+    solo.lineas.truncate(1);
+    let r = c.cotizar(solo).await.unwrap();
+    let l = &r.lineas[0];
+    // 37.00 × 0.847 = 31.34; × 27.8 % = 8.71 (fixture isc-03-lista-sin-igv).
+    assert_eq!(
+        (&*l.base_isc, &*l.isc, &*l.total),
+        ("31.34", "8.71", "38.01")
+    );
+    assert_eq!(r.totales.unwrap().afecto_isc, "31.34");
 }
 
 #[tokio::test]

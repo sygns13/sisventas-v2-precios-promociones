@@ -215,11 +215,16 @@ pub enum Isc {
         /// Soles por unidad base.
         monto: Decimal,
     },
-    /// 03: sobre el precio de venta al público. No soportado (R423).
-    #[serde(rename = "03")]
+    /// 03: porcentaje sobre el precio de venta al público sugerido, sin su IGV
+    /// (TUO de la Ley del IGV e ISC, arts. 56 c y 59; R511).
+    #[serde(rename = "03", rename_all = "camelCase")]
     PrecioPublico {
         /// Porcentaje.
         tasa: Decimal,
+        /// Soles por unidad base, con ISC e IGV (R506). Los productos
+        /// registrados antes de `04` T10 pueden no tenerlo (R507).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        precio_sugerido: Option<Decimal>,
     },
 }
 
@@ -291,6 +296,9 @@ pub struct LineaCalculada {
     pub igv: Decimal,
     /// ISC.
     pub isc: Decimal,
+    /// Monto base del ISC: la base imponible (01 y 02) o el precio sugerido sin
+    /// IGV × unidades base (03); 0.00 sin ISC (R516).
+    pub base_isc: Decimal,
     /// ICBPER.
     pub icbper: Decimal,
     /// Base + ISC + IGV + ICBPER.
@@ -313,7 +321,7 @@ pub struct Totales {
     pub exonerado: Decimal,
     /// Bases inafectas.
     pub inafecto: Decimal,
-    /// Bases de las líneas con ISC (corrige IGV-12). No suma al total.
+    /// Suma de `base_isc` (corrige IGV-12; R516). No suma al total.
     pub afecto_isc: Decimal,
     /// IGV.
     pub igv: Decimal,
@@ -358,9 +366,10 @@ pub enum CodigoError {
     AfectacionNoSoportada,
     /// No hay tasa de IGV vigente en la fecha (R425).
     SinTasaVigente,
-    /// ISC por precio de venta al público (R423).
-    IscSistemaNoSoportado,
-    /// El ISC fijo es mayor que el valor de la línea: la base sería negativa.
+    /// ISC por precio de venta al público sin precio sugerido (R515).
+    SinPrecioSugerido,
+    /// El ISC de los sistemas 02 o 03 es mayor que el valor de la línea: la
+    /// base sería negativa.
     IscSuperaValor,
     /// Línea afecta a ICBPER sin monto vigente.
     SinMontoIcbper,

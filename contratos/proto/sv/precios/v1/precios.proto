@@ -113,6 +113,9 @@ message LineaCalculada {
   // Nombre de la tasa aplicada; vacío si no es gravada (PRE-R7, R435).
   string codigo_tasa = 19;
   int32 tasa_version = 20;
+  // Monto base del ISC: base_imponible en los sistemas 01 y 02; en el 03, el
+  // precio sugerido sin IGV por las unidades base. 0.00 sin ISC (R516).
+  string base_isc = 21;
 }
 
 message Totales {
@@ -125,7 +128,7 @@ message Totales {
   // Sin impuestos, ya restados de las bases.
   string descuentos = 7;
   string total = 8;
-  // Bases de las líneas con ISC; no suma al total (R435).
+  // Suma de base_isc; no suma al total (R435, R516).
   string afecto_isc = 9;
 }
 

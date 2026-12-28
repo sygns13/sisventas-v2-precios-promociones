@@ -66,6 +66,10 @@
             },
             "tasa": {
               "$ref": "#/$defs/porcentaje"
+            },
+            "precioSugerido": {
+              "$ref": "#/$defs/decimalPositivo",
+              "description": "Precio de venta al público sugerido, en soles por unidad base, con ISC e IGV incluidos (R506). Solo en el sistema 03; ausente en productos registrados antes de que existiera el campo (R507)."
             }
           }
         },

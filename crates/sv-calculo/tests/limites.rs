@@ -111,6 +111,16 @@ fn desborde_es_un_error_y_no_un_panico() {
         con(|l| (l.cantidad, l.factor) = (Decimal::MAX, dec!(2))),
         Err(Desborde)
     );
+    assert_eq!(
+        con(|l| {
+            l.isc = Some(Isc::PrecioPublico {
+                tasa: dec!(10),
+                precio_sugerido: Some(Decimal::MAX),
+            });
+            l.cantidad = dec!(10);
+        }),
+        Err(Desborde)
+    );
 }
 
 #[test]
@@ -118,6 +128,15 @@ fn numeric_18_6_no_desborda() {
     let max = dec!(999999999999.999999);
     let l = con(|l| (l.precio.valor, l.cantidad) = (Some(max), max)).unwrap();
     assert_eq!(l.total.scale(), 2);
+    let l = con(|l| {
+        (l.precio.valor, l.cantidad) = (Some(max), max);
+        l.isc = Some(Isc::PrecioPublico {
+            tasa: dec!(100),
+            precio_sugerido: Some(max),
+        });
+    })
+    .unwrap();
+    assert_eq!((l.base_isc, l.base_isc.scale()), (l.isc, 2));
 }
 
 #[test]

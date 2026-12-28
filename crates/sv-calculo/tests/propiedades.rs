@@ -72,8 +72,9 @@ fn precio() -> impl Strategy<Value = Decimal> {
     ]
 }
 
-/// El ISC fijo es el 10 % del precio y los descuentos llegan al 50 %, así que
-/// la base nunca queda negativa. Su producto no entra en promociones de monto.
+/// El ISC fijo es el 10 % del precio, el del sistema 03 no llega a tanto, y los
+/// descuentos llegan al 50 %, así que la base nunca queda negativa. Su producto
+/// no entra en promociones de monto.
 fn linea(i: usize) -> impl Strategy<Value = Linea> {
     let datos = (
         prop_oneof![(1i64..=50).prop_map(Decimal::from), decimal(500)],
@@ -84,7 +85,7 @@ fn linea(i: usize) -> impl Strategy<Value = Linea> {
         any::<bool>(),
     );
     let extras = (
-        0..3u8,
+        0..4u8,
         1i64..=100,
         prop::option::of((any::<bool>(), 0i64..=5_000)),
         any::<bool>(),
@@ -103,9 +104,13 @@ fn linea(i: usize) -> impl Strategy<Value = Linea> {
                 2 => Some(Isc::MontoFijo {
                     monto: (valor / factor / dec!(10)).round_dp(6),
                 }),
+                3 => Some(Isc::PrecioPublico {
+                    tasa: Decimal::new(tasa_isc * 5, 1),
+                    precio_sugerido: Some((valor / factor / dec!(5)).trunc_with_scale(6)),
+                }),
                 _ => None,
             };
-            let fijo = matches!(isc, Some(Isc::MontoFijo { .. }));
+            let fijo = matches!(isc, Some(Isc::MontoFijo { .. } | Isc::PrecioPublico { .. }));
             Linea {
                 linea_id: i.to_string(),
                 producto_id: if fijo {
@@ -214,7 +219,7 @@ proptest! {
         let suma = |f: fn(&sv_calculo::LineaCalculada) -> Decimal| d.lineas.iter().map(f).sum::<Decimal>();
         for l in &d.lineas {
             prop_assert_eq!(l.total, l.base_imponible + l.isc + l.igv + l.icbper);
-            for m in [l.descuento, l.base_imponible, l.igv, l.isc, l.icbper, l.total, l.tasa_igv] {
+            for m in [l.descuento, l.base_imponible, l.igv, l.isc, l.base_isc, l.icbper, l.total, l.tasa_igv] {
                 prop_assert!(m >= Decimal::ZERO && m.scale() == 2, "{:?}", l);
             }
             for u in [l.valor_unitario, l.precio_unitario] {
@@ -227,6 +232,8 @@ proptest! {
         prop_assert_eq!(t.total, t.gravado + t.exonerado + t.inafecto + t.igv + t.isc + t.icbper);
         prop_assert_eq!(t.gravado + t.exonerado + t.inafecto, suma(|l| l.base_imponible));
         prop_assert_eq!(t.igv, suma(|l| l.igv));
+        prop_assert_eq!(t.isc, suma(|l| l.isc));
+        prop_assert_eq!(t.afecto_isc, suma(|l| l.base_isc));
         prop_assert_eq!(t.descuentos, suma(|l| l.descuento));
     }
 
@@ -262,6 +269,27 @@ proptest! {
             }
             let teorico = (c.base_imponible + c.isc) * c.tasa_igv / dec!(100);
             prop_assert!((c.igv - teorico).abs() < dec!(0.01), "{:?}", c);
+        }
+    }
+
+    /// R512, R514: en el sistema 03 el ISC es base × tasa, y ni los descuentos ni
+    /// el precio cobrado lo cambian.
+    #[test]
+    fn el_isc_03_solo_depende_del_precio_sugerido(doc in doc()) {
+        let lineas: Vec<Linea> = doc.lineas.iter().cloned()
+            .map(|l| {
+                let precio_manual = l.precio.valor.map(|v| v * dec!(2));
+                Linea { descuento_manual: None, precio_manual, ..l }
+            })
+            .collect();
+        let (con, sin) = (doc.calcular(), doc.calcular_con(&[], &lineas));
+        for ((l, a), b) in doc.lineas.iter().zip(&con.lineas).zip(&sin.lineas) {
+            if let Some(Isc::PrecioPublico { tasa, .. }) = l.isc {
+                prop_assert_eq!(a.isc, r2(a.base_isc * tasa / dec!(100)));
+                prop_assert_eq!((a.isc, a.base_isc), (b.isc, b.base_isc));
+            } else {
+                prop_assert_eq!(a.base_isc, if l.isc.is_some() { a.base_imponible } else { Decimal::ZERO });
+            }
         }
     }
 

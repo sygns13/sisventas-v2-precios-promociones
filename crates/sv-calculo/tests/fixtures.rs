@@ -55,7 +55,7 @@ fn casos() -> Vec<Caso> {
 #[test]
 fn casos_dorados() {
     let casos = casos();
-    assert!(casos.len() >= 35, "solo hay {} casos", casos.len());
+    assert!(casos.len() >= 43, "solo hay {} casos", casos.len());
     let mut fallas = vec![];
     for Caso {
         nombre,

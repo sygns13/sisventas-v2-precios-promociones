@@ -70,6 +70,7 @@
         "tasaIgv": "18.00",
         "igv": "157.32",
         "isc": "0.00",
+        "baseIsc": "0.00",
         "icbper": "0.00",
         "total": "1031.32",
         "listaId": "general-sin-igv",
