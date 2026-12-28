@@ -62,3 +62,4 @@ jobs:
     uses: sygns13/sisventas-v2-plataforma/.github/workflows/e2e.yml@v1
     with:
       servicio: precios-promociones
+      rama: tarea/06-precios-promociones-T10 # TEMPORAL
