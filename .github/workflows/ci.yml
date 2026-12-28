@@ -57,8 +57,8 @@ jobs:
     uses: sygns13/sisventas-v2-plataforma/.github/workflows/secrets.yml@v1
 
   e2e:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
-    needs: [rust, grpc]
+    if: true # TEMPORAL
+    # TEMPORAL: sin needs
     uses: sygns13/sisventas-v2-plataforma/.github/workflows/e2e.yml@v1
     with:
       servicio: precios-promociones
