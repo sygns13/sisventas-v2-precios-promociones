@@ -113,6 +113,11 @@ tasks:
     interactive: true
     cmds: ['docker logs -f --tail 200 sisventas-v2-precios-1']
 
+  e2e:
+    desc: "Punta a punta contra el stack (task up:precios en plataforma y la semilla de identidad): lista y promoción → simulador = Cotizar. Requiere Go"
+    dotenv: ["../plataforma/.env", "../plataforma/versions.env"]
+    cmds: ['go -C e2e test -tags e2e -count=1 -v {{.CLI_ARGS}} ./...']
+
   secretos:
     cmds:
       - gitleaks detect --no-banner --redact

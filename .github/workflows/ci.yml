@@ -1,9 +1,11 @@
 # CI: flujos reutilizables de plataforma (01-plataforma design §7; rust.yml, 06-precios-promociones T2).
+# e2e.yml (T10, R253): compose completo y TestE2E_Flujo, solo en master y a mano (workflow_dispatch).
 name: ci
 on:
   pull_request:
   push:
     branches: [master]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -45,7 +47,7 @@ jobs:
           restore-keys: grpc-${{ runner.os }}-
       - name: gofmt y go vet
         working-directory: cliente-go
-        run: test -z "$(gofmt -l .)" && go vet ./...
+        run: test -z "$(gofmt -l . ../e2e)" && go vet ./...
       - name: Casos dorados desde Go
         run: cargo test --release --locked -p precios --test cliente_go -- --ignored --nocapture
       - name: p95 < 20 ms (50 líneas, 5 promociones)
@@ -53,3 +55,10 @@ jobs:
 
   secretos:
     uses: sygns13/sisventas-v2-plataforma/.github/workflows/secrets.yml@v1
+
+  e2e:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/master')
+    needs: [rust, grpc]
+    uses: sygns13/sisventas-v2-plataforma/.github/workflows/e2e.yml@v1
+    with:
+      servicio: precios-promociones
