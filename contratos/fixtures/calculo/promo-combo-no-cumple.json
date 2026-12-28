@@ -74,6 +74,8 @@
         "igv": "140.04",
         "isc": "0.00",
         "baseIsc": "0.00",
+        "sistemaIsc": null,
+        "tasaIsc": null,
         "icbper": "0.00",
         "total": "918.04",
         "listaId": "general-sin-igv",

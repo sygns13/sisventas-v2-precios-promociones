@@ -116,6 +116,11 @@ message LineaCalculada {
   // Monto base del ISC: base_imponible en los sistemas 01 y 02; en el 03, el
   // precio sugerido sin IGV por las unidades base. 0.00 sin ISC (R516).
   string base_isc = 21;
+  // Catálogo SUNAT 08: 01, 02 o 03; vacío sin ISC. Constancia de lo usado en el
+  // cálculo, como codigo_tasa: Ventas la guarda para el XML (R519).
+  string sistema_isc = 22;
+  // Porcentaje aplicado; vacío sin ISC y en el sistema 02 (monto fijo).
+  string tasa_isc = 23;
 }
 
 message Totales {

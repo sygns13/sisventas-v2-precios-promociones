@@ -429,6 +429,8 @@ fn resultado(lineas: &[LineaCalculada], t: Option<&Totales>) -> Value {
                 "afectacionIgv": l.afectacion_igv, "codigoTasa": tasa,
                 "tasaVersion": tasa.map(|_| l.tasa_version), "tasaIgv": l.tasa_igv, "igv": l.igv, "isc": l.isc,
                 "baseIsc": l.base_isc,
+                "sistemaIsc": (!l.sistema_isc.is_empty()).then_some(&l.sistema_isc),
+                "tasaIsc": (!l.tasa_isc.is_empty()).then_some(&l.tasa_isc),
                 "icbper": l.icbper, "total": l.total, "listaId": l.lista_id, "listaVersion": l.lista_version,
                 "precioManual": l.precio_manual,
             })

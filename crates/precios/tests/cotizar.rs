@@ -266,6 +266,7 @@ async fn isc_03_de_un_producto_que_aun_no_llega() {
         (&*l.base_isc, &*l.isc, &*l.total),
         ("31.34", "8.71", "38.01")
     );
+    assert_eq!((&*l.sistema_isc, &*l.tasa_isc), ("03", "27.8"));
     assert_eq!(r.totales.unwrap().afecto_isc, "31.34");
 }
 

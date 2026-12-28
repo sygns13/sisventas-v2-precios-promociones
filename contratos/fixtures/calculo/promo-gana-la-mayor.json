@@ -87,6 +87,8 @@
         "igv": "152.35",
         "isc": "0.00",
         "baseIsc": "0.00",
+        "sistemaIsc": null,
+        "tasaIsc": null,
         "icbper": "0.00",
         "total": "998.75",
         "listaId": "general-sin-igv",

@@ -17,7 +17,7 @@ mod redondeo;
 pub use modelo::{
     AfectacionIgv, Beneficio, CodigoError, Contexto, DescuentoManual, Documento, ErrorLinea, Isc,
     Linea, LineaCalculada, OrigenDescuento, PrecioDerivado, PrecioLista, Promocion, Rechazo,
-    RedondeoDerivado, Regla, Tasa, Totales,
+    RedondeoDerivado, Regla, SistemaIsc, Tasa, Totales,
 };
 pub use motor::calcular;
 pub use promociones::{Destino, la_mayor, que_alcanzan};
