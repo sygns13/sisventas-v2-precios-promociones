@@ -228,6 +228,41 @@ pub enum Isc {
     },
 }
 
+impl Isc {
+    /// Sistema de cálculo.
+    #[must_use]
+    pub const fn sistema(&self) -> SistemaIsc {
+        match self {
+            Self::AlValor { .. } => SistemaIsc::AlValor,
+            Self::MontoFijo { .. } => SistemaIsc::MontoFijo,
+            Self::PrecioPublico { .. } => SistemaIsc::PrecioPublico,
+        }
+    }
+
+    /// Porcentaje; `None` en el 02, que es un monto fijo.
+    #[must_use]
+    pub const fn tasa(&self) -> Option<Decimal> {
+        match self {
+            Self::AlValor { tasa } | Self::PrecioPublico { tasa, .. } => Some(*tasa),
+            Self::MontoFijo { .. } => None,
+        }
+    }
+}
+
+/// Sistemas de cálculo del ISC (catálogo SUNAT 08).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum SistemaIsc {
+    /// 01: al valor.
+    #[serde(rename = "01")]
+    AlValor,
+    /// 02: monto fijo.
+    #[serde(rename = "02")]
+    MontoFijo,
+    /// 03: según el precio de venta al público.
+    #[serde(rename = "03")]
+    PrecioPublico,
+}
+
 /// Afectaciones que calcula el motor (R424).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub enum AfectacionIgv {
@@ -299,6 +334,11 @@ pub struct LineaCalculada {
     /// Monto base del ISC: la base imponible (01 y 02) o el precio sugerido sin
     /// IGV × unidades base (03); 0.00 sin ISC (R516).
     pub base_isc: Decimal,
+    /// Sistema aplicado; `None` sin ISC. Con la tasa, es la constancia que
+    /// Ventas guarda para el XML (R519).
+    pub sistema_isc: Option<SistemaIsc>,
+    /// Porcentaje aplicado, tal como llega; `None` sin ISC y en el 02.
+    pub tasa_isc: Option<Decimal>,
     /// ICBPER.
     pub icbper: Decimal,
     /// Base + ISC + IGV + ICBPER.

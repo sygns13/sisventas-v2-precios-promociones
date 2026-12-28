@@ -414,7 +414,12 @@ type LineaCalculada struct {
 	TasaVersion int32  `protobuf:"varint,20,opt,name=tasa_version,json=tasaVersion,proto3" json:"tasa_version,omitempty"`
 	// Monto base del ISC: base_imponible en los sistemas 01 y 02; en el 03, el
 	// precio sugerido sin IGV por las unidades base. 0.00 sin ISC (R516).
-	BaseIsc       string `protobuf:"bytes,21,opt,name=base_isc,json=baseIsc,proto3" json:"base_isc,omitempty"`
+	BaseIsc string `protobuf:"bytes,21,opt,name=base_isc,json=baseIsc,proto3" json:"base_isc,omitempty"`
+	// Catálogo SUNAT 08: 01, 02 o 03; vacío sin ISC. Constancia de lo usado en el
+	// cálculo, como codigo_tasa: Ventas la guarda para el XML (R519).
+	SistemaIsc string `protobuf:"bytes,22,opt,name=sistema_isc,json=sistemaIsc,proto3" json:"sistema_isc,omitempty"`
+	// Porcentaje aplicado; vacío sin ISC y en el sistema 02 (monto fijo).
+	TasaIsc       string `protobuf:"bytes,23,opt,name=tasa_isc,json=tasaIsc,proto3" json:"tasa_isc,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -592,6 +597,20 @@ func (x *LineaCalculada) GetTasaVersion() int32 {
 func (x *LineaCalculada) GetBaseIsc() string {
 	if x != nil {
 		return x.BaseIsc
+	}
+	return ""
+}
+
+func (x *LineaCalculada) GetSistemaIsc() string {
+	if x != nil {
+		return x.SistemaIsc
+	}
+	return ""
+}
+
+func (x *LineaCalculada) GetTasaIsc() string {
+	if x != nil {
+		return x.TasaIsc
 	}
 	return ""
 }
@@ -1203,7 +1222,7 @@ const file_sv_precios_v1_precios_proto_rawDesc = "" +
 	"\x0fCotizarResponse\x125\n" +
 	"\x06lineas\x18\x01 \x03(\v2\x1d.sv.precios.v1.LineaCalculadaR\x06lineas\x120\n" +
 	"\atotales\x18\x02 \x01(\v2\x16.sv.precios.v1.TotalesR\atotales\x12>\n" +
-	"\fadvertencias\x18\x03 \x03(\v2\x1a.sv.precios.v1.AdvertenciaR\fadvertencias\"\xb2\x05\n" +
+	"\fadvertencias\x18\x03 \x03(\v2\x1a.sv.precios.v1.AdvertenciaR\fadvertencias\"\xee\x05\n" +
 	"\x0eLineaCalculada\x12\x19\n" +
 	"\blinea_id\x18\x01 \x01(\tR\alineaId\x12%\n" +
 	"\x0evalor_unitario\x18\x02 \x01(\tR\rvalorUnitario\x12'\n" +
@@ -1228,7 +1247,10 @@ const file_sv_precios_v1_precios_proto_rawDesc = "" +
 	"\vcodigo_tasa\x18\x13 \x01(\tR\n" +
 	"codigoTasa\x12!\n" +
 	"\ftasa_version\x18\x14 \x01(\x05R\vtasaVersion\x12\x19\n" +
-	"\bbase_isc\x18\x15 \x01(\tR\abaseIsc\"\xee\x01\n" +
+	"\bbase_isc\x18\x15 \x01(\tR\abaseIsc\x12\x1f\n" +
+	"\vsistema_isc\x18\x16 \x01(\tR\n" +
+	"sistemaIsc\x12\x19\n" +
+	"\btasa_isc\x18\x17 \x01(\tR\atasaIsc\"\xee\x01\n" +
 	"\aTotales\x12\x18\n" +
 	"\agravado\x18\x01 \x01(\tR\agravado\x12\x1c\n" +
 	"\texonerado\x18\x02 \x01(\tR\texonerado\x12\x1a\n" +

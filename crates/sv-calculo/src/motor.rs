@@ -106,6 +106,8 @@ fn linea(ctx: &Contexto<'_>, promociones: &[&Promocion], l: &Linea) -> Res<Linea
             ) => *base,
             (Some(_), _) => d.base,
         },
+        sistema_isc: l.isc.map(|i| i.sistema()),
+        tasa_isc: l.isc.and_then(|i| i.tasa()),
         icbper,
         total: mas(mas(mas(d.base, d.isc)?, d.igv)?, icbper)?,
         lista_id: l.precio.lista_id.clone(),

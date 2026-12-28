@@ -164,7 +164,7 @@
     "lineaCalculada": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["lineaId", "valorUnitario", "precioUnitario", "descuento", "origenDescuento", "promocionId", "promocionVersion", "baseImponible", "afectacionIgv", "codigoTasa", "tasaVersion", "tasaIgv", "igv", "isc", "baseIsc", "icbper", "total", "listaId", "listaVersion", "precioManual"],
+      "required": ["lineaId", "valorUnitario", "precioUnitario", "descuento", "origenDescuento", "promocionId", "promocionVersion", "baseImponible", "afectacionIgv", "codigoTasa", "tasaVersion", "tasaIgv", "igv", "isc", "baseIsc", "sistemaIsc", "tasaIsc", "icbper", "total", "listaId", "listaVersion", "precioManual"],
       "properties": {
         "lineaId": { "$ref": "#/$defs/id" },
         "valorUnitario": { "$ref": "#/$defs/unitario", "description": "Sin impuestos y antes del descuento" },
@@ -181,6 +181,8 @@
         "igv": { "$ref": "#/$defs/monto" },
         "isc": { "$ref": "#/$defs/monto" },
         "baseIsc": { "$ref": "#/$defs/monto", "description": "Monto base del ISC: la base imponible (01 y 02) o el precio sugerido sin IGV × unidades base (03); 0.00 sin ISC (R516)" },
+        "sistemaIsc": { "enum": ["01", "02", "03", null], "description": "Catálogo SUNAT 08; null sin ISC (R519)" },
+        "tasaIsc": { "type": ["string", "null"], "pattern": "^[0-9]+(\\.[0-9]+)?$", "description": "Porcentaje aplicado, tal como llega; null sin ISC y en el 02, que es un monto fijo (R519)" },
         "icbper": { "$ref": "#/$defs/monto" },
         "total": { "$ref": "#/$defs/monto" },
         "listaId": { "$ref": "#/$defs/id" },

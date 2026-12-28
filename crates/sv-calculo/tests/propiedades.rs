@@ -11,7 +11,7 @@ use proptest::{prelude::*, sample::select};
 use rust_decimal::{Decimal, RoundingStrategy::MidpointAwayFromZero, dec};
 use sv_calculo::{
     AfectacionIgv, Beneficio, Contexto, DescuentoManual, Documento, Isc, Linea, OrigenDescuento,
-    PrecioLista, Promocion, Regla, Tasa, calcular,
+    PrecioLista, Promocion, Regla, SistemaIsc, Tasa, calcular,
 };
 use time::{Date, Month};
 
@@ -289,6 +289,12 @@ proptest! {
                 prop_assert_eq!((a.isc, a.base_isc), (b.isc, b.base_isc));
             } else {
                 prop_assert_eq!(a.base_isc, if l.isc.is_some() { a.base_imponible } else { Decimal::ZERO });
+            }
+            // R519: con lo informado se rehace el ISC (regla 3108 de SUNAT).
+            prop_assert_eq!(a.sistema_isc, l.isc.map(|i| i.sistema()));
+            prop_assert_eq!(a.tasa_isc.is_some(), matches!(a.sistema_isc, Some(SistemaIsc::AlValor | SistemaIsc::PrecioPublico)));
+            if let Some(tasa) = a.tasa_isc {
+                prop_assert!((a.isc - a.base_isc * tasa / dec!(100)).abs() <= dec!(0.02), "{:?}", a);
             }
         }
     }
