@@ -6,4 +6,4 @@ Servicio Rust `precios` de la v2 de Sistema de Ventas: listas de precios, promoc
 - Estructura de repos: ADR-018.
 - Licencia: propietaria, todos los derechos reservados (ver `LICENSE`).
 
-Guía de desarrollo: [CLAUDE.md](CLAUDE.md).
+Guía de desarrollo: [CLAUDE.md](CLAUDE.md). Operación: [RUNBOOK.md](RUNBOOK.md).

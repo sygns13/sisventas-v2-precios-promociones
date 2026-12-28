@@ -5,3 +5,6 @@ target
 Taskfile.yml
 compose.*.yaml
 .env*
+cliente-go
+e2e
+carga
